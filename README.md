@@ -1,10 +1,10 @@
-# Games
+# Games — Browser Arcade
 
-Client-side browser games built with HTML5 Canvas2D, WebGL, and ES modules.
+**Five handcrafted, zero-install browser games built with pure HTML5 Canvas2D, WebGL, ES Modules, and procedural Web Audio.**
 
-Hub: https://vaishnavkk.github.io/Games/
+Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, offline-ready, mobile-friendly, and zero ads or tracking.
 
-## Games
+## The Collection
 
 | Game | Genre | Tech | Status | Live | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -13,6 +13,14 @@ Hub: https://vaishnavkk.github.io/Games/
 | Tricky Meadow | Science Puzzle | Vite / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/tricky-meadow/dist/) | [tricky-meadow/](tricky-meadow/) |
 | Robot Factory Defense | Tactical Tower Defense | Vite / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/robot-factory-defense/) | [robot-factory-defense/](robot-factory-defense/) |
 | Pulse Dodge | Arcade Arena Dodge | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/pulse-dodge/) | [pulse-dodge/](pulse-dodge/) |
+
+## Highlights
+
+- **GeoTrivia: Earth Explorer** — Spin a real-time 3D globe with 195 sovereign nations, flag/capital clues, and coordinate inspection.
+- **Robot Factory Defense** — Deterministic 60Hz tower defense with 4 turret archetypes, dual Scrap & Circuit economy, Workshop upgrades, and 3 switchable themes.
+- **Pulse Dodge** — High-speed neon arena survival: chain graze combos, charge your Pulse Blast, and swap between Cyber, Solar, and Matrix palettes.
+- **Tricky Meadow** — Cozy watercolor science-trick puzzles for ages 6–10 with procedural audio and zero external assets.
+- **Matrixfall** — Classic falling blocks upgraded with Matrix Surge bullet time and Quantum Phase pieces.
 
 ## Run Locally
 
