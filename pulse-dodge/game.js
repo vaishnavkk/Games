@@ -47,6 +47,7 @@ function saveNum(key, val) {
 let width = 960;
 let height = 540;
 let dpr = 1;
+let gridCanvas = null;
 
 const player = {
   x: 480,
@@ -186,7 +187,7 @@ function startGame() {
   combo = 1;
   maxCombo = 1;
   comboTimer = 0;
-  charge = 35;
+  charge = 0;
   elapsed = 0;
   spawnTimer = 0.6;
   shakeTimer = 0;
@@ -246,6 +247,26 @@ function resize() {
   canvas.width = Math.floor(width * dpr);
   canvas.height = Math.floor(height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Pre-render static arena grid to offscreen canvas
+  gridCanvas = document.createElement('canvas');
+  gridCanvas.width = canvas.width;
+  gridCanvas.height = canvas.height;
+  const gctx = gridCanvas.getContext('2d');
+  gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  gctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  gctx.lineWidth = 1;
+  gctx.beginPath();
+  const step = 48;
+  for (let x = step; x < width; x += step) {
+    gctx.moveTo(x, 0);
+    gctx.lineTo(x, height);
+  }
+  for (let y = step; y < height; y += step) {
+    gctx.moveTo(0, y);
+    gctx.lineTo(width, y);
+  }
+  gctx.stroke();
 }
 
 function update(dt) {
@@ -263,8 +284,9 @@ function update(dt) {
     }
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    p.vx *= 0.94;
-    p.vy *= 0.94;
+    const pDamp = Math.pow(0.94, dt * 60);
+    p.vx *= pDamp;
+    p.vy *= pDamp;
   }
 
   for (let i = rings.length - 1; i >= 0; i--) {
@@ -299,39 +321,47 @@ function update(dt) {
   if (keys.has('ArrowUp') || keys.has('KeyW')) ay -= 1;
   if (keys.has('ArrowDown') || keys.has('KeyS')) ay += 1;
 
-  const moveSpeed = 360;
+  const moveSpeed = 370;
+  const steer = 1 - Math.exp(-18 * dt);
   if (ax !== 0 || ay !== 0) {
     const len = Math.hypot(ax, ay);
-    player.vx = (ax / len) * moveSpeed;
-    player.vy = (ay / len) * moveSpeed;
+    const tvx = (ax / len) * moveSpeed;
+    const tvy = (ay / len) * moveSpeed;
+    player.vx += (tvx - player.vx) * steer;
+    player.vy += (tvy - player.vy) * steer;
     player.targetX = null;
     player.targetY = null;
   } else if (player.targetX !== null && player.targetY !== null) {
     const dx = player.targetX - player.x;
     const dy = player.targetY - player.y;
     const dist = Math.hypot(dx, dy);
-    if (dist > 4) {
-      const sp = Math.min(moveSpeed * 1.15, dist * 10);
-      player.vx = (dx / dist) * sp;
-      player.vy = (dy / dist) * sp;
+    if (dist > 3) {
+      const sp = Math.min(moveSpeed * 1.18, dist * 11);
+      const tvx = (dx / dist) * sp;
+      const tvy = (dy / dist) * sp;
+      player.vx += (tvx - player.vx) * steer;
+      player.vy += (tvy - player.vy) * steer;
     } else {
-      player.vx *= 0.7;
-      player.vy *= 0.7;
+      const damp = Math.exp(-16 * dt);
+      player.vx *= damp;
+      player.vy *= damp;
     }
   } else {
-    player.vx *= 0.84;
-    player.vy *= 0.84;
+    const damp = Math.exp(-10 * dt);
+    player.vx *= damp;
+    player.vy *= damp;
   }
 
   player.x = Math.max(player.r, Math.min(width - player.r, player.x + player.vx * dt));
   player.y = Math.max(player.r, Math.min(height - player.r, player.y + player.vy * dt));
 
-  for (let i = player.trail.length - 1; i > 0; i--) {
-    player.trail[i].x = player.trail[i - 1].x;
-    player.trail[i].y = player.trail[i - 1].y;
-  }
+  const trailLerp = 1 - Math.exp(-36 * dt);
   player.trail[0].x = player.x;
   player.trail[0].y = player.y;
+  for (let i = 1; i < player.trail.length; i++) {
+    player.trail[i].x += (player.trail[i - 1].x - player.trail[i].x) * trailLerp;
+    player.trail[i].y += (player.trail[i - 1].y - player.trail[i].y) * trailLerp;
+  }
 
   // Collect energy cores
   for (let i = cores.length - 1; i >= 0; i--) {
@@ -344,7 +374,7 @@ function update(dt) {
       combo = Math.min(12, combo + 1);
       if (combo > maxCombo) maxCombo = combo;
       comboTimer = 3.2;
-      charge = Math.min(100, charge + 18);
+      charge = Math.min(100, charge + 8);
       spawnBurst(c.x, c.y, '#00dcff', 10, 150);
       addFloatText(c.x, c.y - 10, `+${pts}`, '#00dcff');
       sfxCollect(combo);
@@ -397,7 +427,7 @@ function update(dt) {
       d.grazed = true;
       const grazePts = 15 * combo;
       score += grazePts;
-      charge = Math.min(100, charge + 8);
+      charge = Math.min(100, charge + 3);
       addFloatText(player.x, player.y - 18, `GRAZE +${grazePts}`, '#feca57');
       sfxGraze();
       syncHud();
@@ -414,20 +444,10 @@ function render() {
     ctx.translate((Math.random() * 2 - 1) * mag, (Math.random() * 2 - 1) * mag);
   }
 
-  // Subtle arena grid
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  const step = 48;
-  for (let x = step; x < width; x += step) {
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
+  // Blit cached arena grid
+  if (gridCanvas) {
+    ctx.drawImage(gridCanvas, 0, 0, width, height);
   }
-  for (let y = step; y < height; y += step) {
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
-  }
-  ctx.stroke();
 
   // Blast rings
   for (const r of rings) {
