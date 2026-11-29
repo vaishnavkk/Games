@@ -8,8 +8,27 @@ const hudScore = document.getElementById('hudScore');
 const hudCombo = document.getElementById('hudCombo');
 const hudBest = document.getElementById('hudBest');
 const hudCharge = document.getElementById('hudCharge');
+const chargeWrap = document.getElementById('chargeWrap');
+const blastLabel = document.getElementById('blastLabel');
+const btnTheme = document.getElementById('btnTheme');
 const btnMute = document.getElementById('btnMute');
 const btnPause = document.getElementById('btnPause');
+
+const THEMES = {
+  cyber: { core: '#00dcff', ready: '#2ed573', graze: '#feca57', drone: '#ff4757', chaser: '#ff9f43', grid: 'rgba(0, 220, 255, 0.055)' },
+  solar: { core: '#ff9f43', ready: '#ff6b81', graze: '#ffd32a', drone: '#ff4757', chaser: '#c56cf0', grid: 'rgba(255, 159, 67, 0.06)' },
+  matrix: { core: '#39ff14', ready: '#00e5ff', graze: '#e6ff00', drone: '#ff5555', chaser: '#ffb000', grid: 'rgba(57, 255, 20, 0.055)' }
+};
+const THEME_ORDER = ['cyber', 'solar', 'matrix'];
+let themeId = 'cyber';
+try {
+  const saved = localStorage.getItem('pd:theme');
+  if (saved && THEMES[saved]) themeId = saved;
+} catch (_e) {
+  // Ignore storage errors
+}
+document.documentElement.setAttribute('data-theme', themeId);
+let pal = THEMES[themeId];
 
 const titleOverlay = document.getElementById('titleOverlay');
 const pauseOverlay = document.getElementById('pauseOverlay');
@@ -89,7 +108,10 @@ function syncHud() {
   hudScore.textContent = String(score);
   hudCombo.textContent = `x${combo}`;
   hudBest.textContent = String(bestScore);
-  hudCharge.style.width = `${Math.min(100, Math.round(charge))}%`;
+  const pct = Math.min(100, Math.round(charge));
+  hudCharge.style.width = `${pct}%`;
+  if (chargeWrap) chargeWrap.classList.toggle('is-ready', pct >= 100);
+  if (blastLabel) blastLabel.textContent = pct >= 100 ? 'READY!' : 'BLAST';
   titleBest.textContent = String(bestScore);
   titleBestCombo.textContent = `x${bestCombo}`;
   btnMute.textContent = isMuted() ? '🔇' : '🔊';
@@ -254,7 +276,7 @@ function resize() {
   gridCanvas.height = canvas.height;
   const gctx = gridCanvas.getContext('2d');
   gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  gctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  gctx.strokeStyle = pal.grid;
   gctx.lineWidth = 1;
   gctx.beginPath();
   const step = 48;
@@ -464,12 +486,14 @@ function render() {
   // Energy cores
   for (const c of cores) {
     const pr = c.r + Math.sin(c.pulse) * 2.2;
-    ctx.fillStyle = 'rgba(0, 220, 255, 0.2)';
+    ctx.fillStyle = pal.core;
+    ctx.globalAlpha = 0.22;
     ctx.beginPath();
     ctx.arc(c.x, c.y, pr + 5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#00dcff';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pal.core;
     ctx.beginPath();
     ctx.arc(c.x, c.y, c.r * 0.75, 0, Math.PI * 2);
     ctx.fill();
@@ -478,15 +502,17 @@ function render() {
   // Drones
   for (const d of drones) {
     if (d.warmup > 0) {
-      ctx.strokeStyle = 'rgba(255, 159, 67, 0.8)';
+      ctx.strokeStyle = pal.chaser;
+      ctx.globalAlpha = 0.8;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(d.x, d.y, d.r + d.warmup * 18, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.globalAlpha = 1;
       continue;
     }
 
-    ctx.fillStyle = d.isChaser ? '#ff9f43' : '#ff4757';
+    ctx.fillStyle = d.isChaser ? pal.chaser : pal.drone;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -505,17 +531,18 @@ function render() {
 
   // Player trail & orb
   if (mode !== 'gameover') {
+    const orbColor = charge >= 100 ? pal.ready : pal.core;
     for (let i = player.trail.length - 1; i >= 0; i--) {
       const pt = player.trail[i];
       const frac = 1 - i / player.trail.length;
       ctx.globalAlpha = frac * 0.35;
-      ctx.fillStyle = charge >= 100 ? '#2ed573' : '#00dcff';
+      ctx.fillStyle = orbColor;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, player.r * frac * 0.85, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = player.invuln > 0 ? 0.55 + 0.45 * Math.sin(elapsed * 28) : 1;
-    ctx.fillStyle = charge >= 100 ? '#2ed573' : '#00dcff';
+    ctx.fillStyle = orbColor;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -619,6 +646,21 @@ btnMute.addEventListener('click', () => {
   toggleMute();
   syncHud();
 });
+
+if (btnTheme) {
+  btnTheme.addEventListener('click', () => {
+    const idx = THEME_ORDER.indexOf(themeId);
+    themeId = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
+    pal = THEMES[themeId];
+    document.documentElement.setAttribute('data-theme', themeId);
+    try {
+      localStorage.setItem('pd:theme', themeId);
+    } catch (_e) {
+      // Ignore storage errors
+    }
+    resize();
+  });
+}
 
 window.addEventListener('resize', resize);
 resize();
