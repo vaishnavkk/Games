@@ -41,6 +41,25 @@ export function createScreens(callbacks = {}) {
         </ol>
       </div>
 
+      <div class="screen-tips-box screen-guide-box">
+        <div class="screen-guide-grid">
+          <div>
+            <div class="screen-tips-header">How to Play</div>
+            <ul class="screen-tips-list">
+              <li>Tap a highlighted pad to build a turret; press <strong>START WAVE</strong> to defend 15 waves.</li>
+              <li>Select any placed turret to <strong>Upgrade</strong> (Lvl 1–3), toggle <strong>First/Nearest</strong> target, or <strong>Sell</strong> (70% refund).</li>
+            </ul>
+          </div>
+          <div>
+            <div class="screen-tips-header">Features</div>
+            <ul class="screen-tips-list">
+              <li><strong>Dual Economy</strong>: Scrap (kills/waves) + Circuits (Fabricators) for <strong>Workshop</strong> tech &amp; unlocks.</li>
+              <li><strong>Arsenal &amp; Engine</strong>: Pulse, Coolant slow, Arc chain, Rocket splash; 60Hz Canvas2D, 3 themes, offline saves.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
       <div class="screen-theme-row" id="titleThemeSlot"></div>
 
       <button class="interactive btn btn-hazard" id="btnPlay" data-testid="btn-play" aria-label="Deploy into Factory" style="font-size: 16px; padding: 12px 32px;">

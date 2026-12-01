@@ -891,13 +891,19 @@ html, body {
 }
 
 .screen-tips-box {
-  background: rgba(13, 20, 30, 0.6);
+  background: var(--bg-card);
   border: 1px dashed var(--border-steel);
   border-radius: 6px;
   padding: 10px 14px;
-  max-width: 520px;
+  max-width: 560px;
   width: 100%;
   text-align: left;
+}
+
+.screen-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 16px;
 }
 
 .screen-tips-header {
