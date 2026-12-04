@@ -9,6 +9,7 @@ import { createRenderer } from './renderer.js';
 import {
   isMuted,
   toggleMute,
+  setRadioActive,
   sfxRadarPing,
   sfxLockOn,
   sfxLaunch,
@@ -57,6 +58,7 @@ function pushLog(level, text) {
 }
 
 function syncUI() {
+  setRadioActive(state.mode === 'playing' && !state.paused);
   hudScore.textContent = String(state.score);
   hudWave.textContent = String(state.wave);
   hudIntegrity.textContent = `${state.coreIntegrity} / ${state.maxIntegrity}`;
