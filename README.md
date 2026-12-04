@@ -13,6 +13,7 @@ Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnav
 | Tricky Meadow | Science Puzzle | Vite / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/tricky-meadow/dist/) | [tricky-meadow/](tricky-meadow/) |
 | Robot Factory Defense | Tactical Tower Defense | Vite / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/robot-factory-defense/) | [robot-factory-defense/](robot-factory-defense/) |
 | Pulse Dodge | Arcade Arena Dodge | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/pulse-dodge/) | [pulse-dodge/](pulse-dodge/) |
+| Aegis Vector | Radar Intercept Sim | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/aegis-vector/) | [aegis-vector/](aegis-vector/) |
 
 ## Highlights
 
@@ -41,6 +42,7 @@ Games/
 ├── tricky-meadow/
 ├── robot-factory-defense/
 ├── pulse-dodge/
+├── aegis-vector/
 ├── docs/
 ├── index.html
 └── README.md
