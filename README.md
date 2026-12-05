@@ -18,7 +18,7 @@ Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnav
 
 ## Highlights
 
-- **PRISM** — 2D raytraced laser &amp; glass prism puzzle bench with additive RGB bitmask mixing, normal/angle telemetry (`[A]`), and procedural crystal chimes across 12 verified levels.
+- **PRISM** — 2D raytraced laser &amp; glass prism puzzle bench with additive RGB bitmask mixing, normal/angle telemetry (`[A]`), and procedural crystal chimes across 50 verified levels.
 
 - **GeoTrivia: Earth Explorer** — Spin a real-time 3D globe with 195 sovereign nations, flag/capital clues, and coordinate inspection.
 - **Robot Factory Defense** — Deterministic 60Hz tower defense with 4 turret archetypes, dual Scrap & Circuit economy, Workshop upgrades, and 3 switchable themes.

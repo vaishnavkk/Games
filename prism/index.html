@@ -16,14 +16,14 @@
           <span class="prism-glyph" aria-hidden="true">&#9651;</span>
           <span>PRISM</span>
         </div>
-        <span id="solved-count" class="solved-pill">0/12 SOLVED</span>
+        <span id="solved-count" class="solved-pill">0/50 SOLVED</span>
       </div>
 
       <div class="controls-bar">
         <div class="level-nav">
-          <button id="btn-prev" class="icon-btn" type="button" title="Previous Level">&lsaquo;</button>
-          <select id="level-select" class="level-select" aria-label="Select Level"></select>
-          <button id="btn-next" class="icon-btn" type="button" title="Next Level">&rsaquo;</button>
+          <button id="btn-prev" class="icon-btn" type="button" title="Previous Level">&larr;</button>
+          <button id="btn-level-modal" class="level-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open Level Directory">LVL 01 / 50</button>
+          <button id="btn-next" class="icon-btn" type="button" title="Next Level">&rarr;</button>
         </div>
         <button id="btn-reset" class="ctrl-btn" type="button">RESET</button>
         <button id="btn-angles" class="ctrl-btn" type="button" aria-pressed="false" title="Show Surface Normals &amp; Incidence Angles (A)">ANGLES [A]</button>
@@ -68,6 +68,25 @@
         <span>A ANGLES</span>
       </div>
     </footer>
+
+    <div id="level-modal" class="level-modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div id="modal-backdrop" class="modal-backdrop"></div>
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="modal-title" class="modal-title">LEVEL DIRECTORY</h2>
+            <p id="modal-solved-summary" class="modal-subtitle">0 / 50 SOLVED</p>
+          </div>
+          <div class="modal-legend">
+            <span class="legend-item"><span class="legend-swatch swatch-solved"></span>Solved</span>
+            <span class="legend-item"><span class="legend-swatch swatch-current"></span>Current</span>
+            <span class="legend-item"><span class="legend-swatch swatch-unsolved"></span>Unsolved</span>
+          </div>
+          <button id="btn-close-modal" class="ctrl-btn modal-close-btn" type="button" aria-label="Close Level Directory">&times;</button>
+        </div>
+        <div id="tier-grid-list" class="modal-body"></div>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="./main.js"></script>

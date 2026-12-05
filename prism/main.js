@@ -1,4 +1,4 @@
-import { LEVELS } from './levels.js';
+import { LEVELS, TIERS } from './levels.js';
 import {
   isLevelSolved,
   MASK_HEX,
@@ -29,7 +29,12 @@ const canvas = document.getElementById('prism-canvas');
 const stageEl = document.getElementById('board-stage');
 const ctx = canvas.getContext('2d');
 
-const levelSelectEl = document.getElementById('level-select');
+const btnLevelModal = document.getElementById('btn-level-modal');
+const levelModalEl = document.getElementById('level-modal');
+const modalBackdropEl = document.getElementById('modal-backdrop');
+const btnCloseModal = document.getElementById('btn-close-modal');
+const modalSolvedSummaryEl = document.getElementById('modal-solved-summary');
+const tierGridListEl = document.getElementById('tier-grid-list');
 const levelTitleEl = document.getElementById('level-title');
 const levelHintEl = document.getElementById('level-hint');
 const solvedCountEl = document.getElementById('solved-count');
@@ -141,23 +146,70 @@ function syncChrome() {
   levelTitleEl.textContent = levelState.name;
   levelHintEl.textContent = levelState.hint;
   solvedCountEl.textContent = `${solvedSet.size}/${LEVELS.length} SOLVED`;
+  const numStr = String(currentLevelIndex + 1).padStart(2, '0');
+  const totStr = String(LEVELS.length).padStart(2, '0');
+  btnLevelModal.textContent = `LVL ${numStr} / ${totStr}`;
   btnAngles.classList.toggle('active', showAngles);
   btnAngles.setAttribute('aria-pressed', String(showAngles));
   updateMuteUi();
-  rebuildLevelSelect();
+  if (!levelModalEl.classList.contains('hidden')) {
+    rebuildLevelModal();
+  }
   updateSelectionUi();
 }
 
-function rebuildLevelSelect() {
-  levelSelectEl.innerHTML = '';
-  LEVELS.forEach((lvl, idx) => {
-    const opt = document.createElement('option');
-    opt.value = String(idx);
-    const tick = solvedSet.has(lvl.id) ? '✓ ' : '  ';
-    opt.textContent = `${tick}${lvl.name}`;
-    opt.selected = idx === currentLevelIndex;
-    levelSelectEl.appendChild(opt);
-  });
+function rebuildLevelModal() {
+  modalSolvedSummaryEl.textContent = `${solvedSet.size} / ${LEVELS.length} SOLVED`;
+  tierGridListEl.innerHTML = '';
+
+  for (const tier of TIERS) {
+    const tierLevels = LEVELS.filter((l) => l.tier === tier.id);
+    const tierSolved = tierLevels.filter((l) => solvedSet.has(l.id)).length;
+
+    const section = document.createElement('section');
+    section.className = 'tier-section';
+
+    const header = document.createElement('div');
+    header.className = 'tier-header';
+    header.innerHTML = `<span class="tier-name">${tier.name}</span><span class="tier-meta">${tier.range} · ${tierSolved}/${tierLevels.length}</span>`;
+    section.appendChild(header);
+
+    const grid = document.createElement('div');
+    grid.className = 'tier-grid';
+
+    for (const lvl of tierLevels) {
+      const idx = LEVELS.findIndex((x) => x.id === lvl.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lvl-tile';
+      if (solvedSet.has(lvl.id)) btn.classList.add('solved');
+      if (idx === currentLevelIndex) {
+        btn.classList.add('current');
+        btn.setAttribute('aria-current', 'true');
+      }
+      btn.textContent = String(lvl.id).padStart(2, '0');
+      btn.title = lvl.name;
+      btn.addEventListener('click', () => {
+        closeLevelModal();
+        loadLevel(idx);
+      });
+      grid.appendChild(btn);
+    }
+
+    section.appendChild(grid);
+    tierGridListEl.appendChild(section);
+  }
+}
+
+function openLevelModal() {
+  rebuildLevelModal();
+  levelModalEl.classList.remove('hidden');
+  btnLevelModal.setAttribute('aria-expanded', 'true');
+}
+
+function closeLevelModal() {
+  levelModalEl.classList.add('hidden');
+  btnLevelModal.setAttribute('aria-expanded', 'false');
 }
 
 function updateMuteUi() {
@@ -300,6 +352,14 @@ canvas.addEventListener('pointerup', finishDrag);
 canvas.addEventListener('pointercancel', finishDrag);
 
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !levelModalEl.classList.contains('hidden')) {
+    e.preventDefault();
+    closeLevelModal();
+    return;
+  }
+  if (!levelModalEl.classList.contains('hidden')) {
+    return;
+  }
   if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT')) {
     return;
   }
@@ -339,10 +399,9 @@ btnRotRight.addEventListener('click', (e) => rotateSelected(e.shiftKey ? 15 : 45
 btnPrev.addEventListener('click', () => loadLevel(currentLevelIndex - 1));
 btnNext.addEventListener('click', () => loadLevel(currentLevelIndex + 1));
 btnNextLevel.addEventListener('click', () => loadLevel(currentLevelIndex + 1));
-levelSelectEl.addEventListener('change', (e) => {
-  const idx = parseInt(e.target.value, 10);
-  if (!Number.isNaN(idx)) loadLevel(idx);
-});
+btnLevelModal.addEventListener('click', openLevelModal);
+btnCloseModal.addEventListener('click', closeLevelModal);
+modalBackdropEl.addEventListener('click', closeLevelModal);
 
 function resizeCanvas() {
   const rect = stageEl.getBoundingClientRect();
@@ -377,7 +436,7 @@ function frame(nowMs) {
 
       const isFinal = currentLevelIndex === LEVELS.length - 1;
       winSubEl.textContent = isFinal
-        ? 'All 12 optical puzzles solved cleanly.'
+        ? `All ${LEVELS.length} optical puzzles solved cleanly.`
         : `${levelState.name} synchronized for 400ms.`;
       btnNextLevel.textContent = isFinal ? 'PLAY AGAIN FROM 01' : 'NEXT LEVEL →';
       winBannerEl.classList.remove('hidden');

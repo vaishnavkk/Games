@@ -160,6 +160,7 @@ export function traceOptics(level, cols = 12, rows = 8) {
     });
   }
 
+  let hitBounceCap = false;
   const boundsWalls = [
     { ax: 0, ay: 0, bx: cols, ay2: 0, by: 0 },
     { ax: cols, ay: 0, bx: cols, by: rows },
@@ -254,6 +255,7 @@ export function traceOptics(level, cols = 12, rows = 8) {
     }
 
     if (ray.bounces >= MAX_BOUNCES) {
+      hitBounceCap = true;
       continue;
     }
 
@@ -330,7 +332,8 @@ export function traceOptics(level, cols = 12, rows = 8) {
     }
   }
 
-  return { segments, receiverMasks, hitAngles };
+  const overflow = hitBounceCap || (queue.length > 0 && segments.length >= MAX_SEGMENTS);
+  return { segments, receiverMasks, hitAngles, overflow };
 }
 
 export function isLevelSolved(level, traceResult) {
