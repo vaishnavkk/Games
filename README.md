@@ -1,6 +1,6 @@
 # Games — Browser Arcade
 
-**Five handcrafted, zero-install browser games built with pure HTML5 Canvas2D, WebGL, ES Modules, and procedural Web Audio.**
+**Seven handcrafted, zero-install browser games built with pure HTML5 Canvas2D, WebGL, ES Modules, and procedural Web Audio.**
 
 Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, offline-ready, mobile-friendly, and zero ads or tracking.
 
@@ -14,8 +14,11 @@ Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnav
 | Robot Factory Defense | Tactical Tower Defense | Vite / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/robot-factory-defense/) | [robot-factory-defense/](robot-factory-defense/) |
 | Pulse Dodge | Arcade Arena Dodge | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/pulse-dodge/) | [pulse-dodge/](pulse-dodge/) |
 | Aegis Vector | Radar Intercept Sim | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/aegis-vector/) | [aegis-vector/](aegis-vector/) |
+| PRISM | Optical Laser Puzzle | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/prism/) | [prism/](prism/) |
 
 ## Highlights
+
+- **PRISM** — 2D raytraced laser &amp; glass prism puzzle bench with additive RGB bitmask mixing, normal/angle telemetry (`[A]`), and procedural crystal chimes across 12 verified levels.
 
 - **GeoTrivia: Earth Explorer** — Spin a real-time 3D globe with 195 sovereign nations, flag/capital clues, and coordinate inspection.
 - **Robot Factory Defense** — Deterministic 60Hz tower defense with 4 turret archetypes, dual Scrap & Circuit economy, Workshop upgrades, and 3 switchable themes.
@@ -43,6 +46,7 @@ Games/
 ├── robot-factory-defense/
 ├── pulse-dodge/
 ├── aegis-vector/
+├── prism/
 ├── docs/
 ├── index.html
 └── README.md
