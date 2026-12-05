@@ -20,13 +20,13 @@ export const COLOR_C = COLOR_G | COLOR_B; // 6
 export const COLOR_W = COLOR_R | COLOR_G | COLOR_B; // 7
 
 export const MASK_HEX = {
-  1: '#ff3b5c',
-  2: '#2ed573',
-  4: '#38bdf8',
-  3: '#facc15',
-  5: '#e879f9',
-  6: '#22d3ee',
-  7: '#ffffff'
+  1: '#d96b6b',
+  2: '#7dc4a0',
+  4: '#7ba7cc',
+  3: '#dfb074',
+  5: '#b98cc4',
+  6: '#7bbcb8',
+  7: '#e8e6df'
 };
 
 export const MASK_NAME = {

@@ -11,6 +11,20 @@ import {
 export const GRID_COLS = 12;
 export const GRID_ROWS = 8;
 
+const PALETTE = {
+  bg: '#14161b',
+  boardTint: '#181b22',
+  gridLine: 'rgba(235, 232, 224, 0.04)',
+  gridDot: 'rgba(235, 232, 224, 0.08)',
+  boardBorder: 'rgba(235, 232, 224, 0.09)',
+  chalk: '#e8e6df',
+  muted: '#8e939e',
+  sage: '#7dc4a0',
+  amber: '#dfb074',
+  terracotta: '#d96b6b',
+  steel: '#7ba7cc'
+};
+
 /**
  * Compute logical-grid-to-CSS-pixel transform preserving 12:8 aspect ratio cleanly.
  */
@@ -51,26 +65,16 @@ export function renderScene(ctx, state, nowMs) {
   ctx.save();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // 1. Deep dark laboratory slate
-  ctx.fillStyle = '#06080d';
+  // 1. Deep matte charcoal surface
+  ctx.fillStyle = PALETTE.bg;
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
-  // Board cavity subtle gradient
-  const grad = ctx.createRadialGradient(
-    tf.offsetX + tf.boardW * 0.5,
-    tf.offsetY + tf.boardH * 0.5,
-    tf.cell * 0.5,
-    tf.offsetX + tf.boardW * 0.5,
-    tf.offsetY + tf.boardH * 0.5,
-    Math.max(tf.boardW, tf.boardH) * 0.72
-  );
-  grad.addColorStop(0, '#0b101b');
-  grad.addColorStop(1, '#06080d');
-  ctx.fillStyle = grad;
+  // Subtle matte bench cavity
+  ctx.fillStyle = PALETTE.boardTint;
   ctx.fillRect(tf.offsetX, tf.offsetY, tf.boardW, tf.boardH);
 
-  // 2. Optical snap-grid lines & node pips
-  ctx.strokeStyle = '#141b26';
+  // 2. Soft optical snap-grid lines & node pips
+  ctx.strokeStyle = PALETTE.gridLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let c = 0; c <= GRID_COLS; c++) {
@@ -86,36 +90,41 @@ export function renderScene(ctx, state, nowMs) {
   ctx.stroke();
 
   // Inner snap vertices (x: 1..11, y: 1..7)
-  ctx.fillStyle = '#1f2b3d';
+  ctx.fillStyle = PALETTE.gridDot;
   for (let gx = 1; gx < GRID_COLS; gx++) {
     for (let gy = 1; gy < GRID_ROWS; gy++) {
       const p = gridToPixel(gx, gy, tf);
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Board perimeter frame
-  ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(tf.offsetX, tf.offsetY, tf.boardW, tf.boardH);
+  // Tactile hairline perimeter frame
+  ctx.strokeStyle = PALETTE.boardBorder;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(
+    Math.round(tf.offsetX) + 0.5,
+    Math.round(tf.offsetY) + 0.5,
+    Math.round(tf.boardW),
+    Math.round(tf.boardH)
+  );
 
   // Snap target preview while dragging
   if (dragState && dragState.snapX != null && dragState.snapY != null) {
     const sp = gridToPixel(dragState.snapX, dragState.snapY, tf);
     ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+    ctx.strokeStyle = 'rgba(123, 167, 204, 0.35)';
     ctx.setLineDash([4, 4]);
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(sp.x, sp.y, tf.cell * 0.44, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
 
-  // 3. Laser beams with authentic additive bloom
-  renderBeams(ctx, trace.segments, tf, nowMs);
+  // 3. Laser beams with calm, additive studio luminosity
+  renderBeams(ctx, trace.segments, tf);
 
   // 4. Static walls
   for (const wall of level.walls || []) {
@@ -124,13 +133,13 @@ export function renderScene(ctx, state, nowMs) {
 
   // 5. Emitters
   for (const em of level.emitters) {
-    renderEmitter(ctx, em, tf, nowMs);
+    renderEmitter(ctx, em, tf);
   }
 
   // 6. Receivers
   for (const rec of level.receivers) {
     const recMask = trace.receiverMasks.get(rec.id) || 0;
-    renderReceiver(ctx, rec, recMask, tf, chargeRatio, nowMs);
+    renderReceiver(ctx, rec, recMask, tf, chargeRatio);
   }
 
   // 7. Interactive optical pieces
@@ -147,10 +156,8 @@ export function renderScene(ctx, state, nowMs) {
   ctx.restore();
 }
 
-function renderBeams(ctx, segments, tf, nowMs) {
+function renderBeams(ctx, segments, tf) {
   if (!segments || segments.length === 0) return;
-
-  const pulse = 0.92 + 0.08 * Math.sin(nowMs * 0.008);
 
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -160,32 +167,29 @@ function renderBeams(ctx, segments, tf, nowMs) {
   for (const seg of segments) {
     const p1 = gridToPixel(seg.x1, seg.y1, tf);
     const p2 = gridToPixel(seg.x2, seg.y2, tf);
-    const hex = seg.color || '#ffffff';
+    const hex = seg.color || PALETTE.chalk;
 
-    // Wide outer atmospheric halo
+    // Gentle wide diffusion halo (eye-friendly, no harsh neon blow-out)
     ctx.strokeStyle = hex;
-    ctx.globalAlpha = 0.2 * pulse;
-    ctx.lineWidth = Math.max(8, tf.cell * 0.22);
+    ctx.globalAlpha = 0.11;
+    ctx.lineWidth = Math.max(7, tf.cell * 0.18);
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
 
-    // Medium saturated glow
-    ctx.globalAlpha = 0.52 * pulse;
-    ctx.lineWidth = Math.max(4, tf.cell * 0.095);
-    ctx.shadowColor = hex;
-    ctx.shadowBlur = tf.cell * 0.28;
+    // Soft colored body
+    ctx.globalAlpha = 0.36;
+    ctx.lineWidth = Math.max(3.5, tf.cell * 0.08);
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
     ctx.stroke();
 
-    // Razor-sharp bright filament core
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = seg.mask === 7 ? '#ffffff' : mixTowardWhite(hex, 0.55);
-    ctx.globalAlpha = 0.96;
-    ctx.lineWidth = Math.max(1.8, tf.cell * 0.036);
+    // Crisp filament core
+    ctx.strokeStyle = seg.mask === 7 ? PALETTE.chalk : mixTowardChalk(hex, 0.38);
+    ctx.globalAlpha = 0.86;
+    ctx.lineWidth = Math.max(1.6, tf.cell * 0.032);
     ctx.beginPath();
     ctx.moveTo(p1.x, p1.y);
     ctx.lineTo(p2.x, p2.y);
@@ -195,67 +199,65 @@ function renderBeams(ctx, segments, tf, nowMs) {
   ctx.restore();
 }
 
-function renderEmitter(ctx, em, tf, nowMs) {
+function renderEmitter(ctx, em, tf) {
   const p = gridToPixel(em.x, em.y, tf);
   const rad = degToRad(em.angleDeg || 0);
   const r = tf.cell * 0.3;
-  const hex = MASK_HEX[em.mask] || '#ffffff';
+  const hex = MASK_HEX[em.mask] || PALETTE.chalk;
 
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(rad);
 
-  // Housing body
-  ctx.fillStyle = '#111827';
-  ctx.strokeStyle = '#475569';
-  ctx.lineWidth = 1.6;
+  // Tactile graphite housing body
+  ctx.fillStyle = '#22262f';
+  ctx.strokeStyle = 'rgba(235, 232, 224, 0.2)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(-r * 0.95, -r * 0.62, r * 1.75, r * 1.24, r * 0.24);
+  ctx.roundRect(-r * 0.95, -r * 0.6, r * 1.72, r * 1.2, r * 0.22);
   ctx.fill();
   ctx.stroke();
 
-  // Emitter cooling fins
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1.2;
+  // Emitter machining grooves
+  ctx.strokeStyle = 'rgba(235, 232, 224, 0.1)';
+  ctx.lineWidth = 1.1;
   for (const fx of [-r * 0.55, -r * 0.25, r * 0.05]) {
     ctx.beginPath();
-    ctx.moveTo(fx, -r * 0.44);
-    ctx.lineTo(fx, r * 0.44);
+    ctx.moveTo(fx, -r * 0.4);
+    ctx.lineTo(fx, r * 0.4);
     ctx.stroke();
   }
 
-  // Glowing aperture nozzle
-  const glow = 0.8 + 0.2 * Math.sin(nowMs * 0.006);
+  // Clean aperture lens
   ctx.fillStyle = hex;
-  ctx.shadowColor = hex;
-  ctx.shadowBlur = 10 * glow;
+  ctx.globalAlpha = 0.92;
   ctx.beginPath();
-  ctx.arc(r * 0.65, 0, r * 0.26, 0, Math.PI * 2);
+  ctx.arc(r * 0.62, 0, r * 0.24, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
 }
 
-function renderReceiver(ctx, rec, currentMask, tf, chargeRatio, nowMs) {
+function renderReceiver(ctx, rec, currentMask, tf, chargeRatio) {
   const p = gridToPixel(rec.x, rec.y, tf);
   const r = tf.cell * RECEIVER_RADIUS;
-  const reqHex = MASK_HEX[rec.requiredMask] || '#ffffff';
+  const reqHex = MASK_HEX[rec.requiredMask] || PALETTE.chalk;
   const curHex = MASK_HEX[currentMask] || null;
   const matched = currentMask === rec.requiredMask;
 
   ctx.save();
 
-  // Outer dashed target ring
+  // Outer target ring
   ctx.strokeStyle = reqHex;
-  ctx.globalAlpha = matched ? 0.95 : 0.42;
-  ctx.lineWidth = matched ? 2.4 : 1.5;
+  ctx.globalAlpha = matched ? 0.92 : 0.45;
+  ctx.lineWidth = matched ? 2 : 1.4;
   ctx.beginPath();
   ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Inner dark socket
+  // Inner matte socket
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#090d16';
+  ctx.fillStyle = '#111318';
   ctx.beginPath();
   ctx.arc(p.x, p.y, r * 0.78, 0, Math.PI * 2);
   ctx.fill();
@@ -265,39 +267,38 @@ function renderReceiver(ctx, rec, currentMask, tf, chargeRatio, nowMs) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = curHex;
-    ctx.shadowColor = curHex;
-    ctx.shadowBlur = matched ? 18 : 8;
-    ctx.globalAlpha = matched ? 0.85 : 0.45;
+    ctx.globalAlpha = matched ? 0.8 : 0.42;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, r * (matched ? 0.56 : 0.4), 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, r * (matched ? 0.52 : 0.36), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   } else {
-    // Unpowered center pip indicating target color
+    // Calm unpowered center indicator
     ctx.fillStyle = reqHex;
-    ctx.globalAlpha = 0.25 + 0.1 * Math.sin(nowMs * 0.004);
+    ctx.globalAlpha = 0.28;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, r * 0.26, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, r * 0.24, 0, Math.PI * 2);
     ctx.fill();
   }
 
   // 400ms charge lock ring when all receivers match
   if (matched && chargeRatio > 0) {
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = PALETTE.chalk;
+    ctx.globalAlpha = 0.9;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(p.x, p.y, r * 1.18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, chargeRatio));
     ctx.stroke();
   }
 
-  // Color label underneath receiver
+  // Clean sans-serif label underneath receiver
   const label = MASK_NAME[rec.requiredMask] || '';
-  ctx.globalAlpha = matched ? 0.95 : 0.68;
+  ctx.globalAlpha = matched ? 0.95 : 0.65;
   ctx.fillStyle = reqHex;
-  ctx.font = `600 ${Math.max(9, Math.round(tf.cell * 0.16))}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+  ctx.font = `600 ${Math.max(9, Math.round(tf.cell * 0.155))}px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
-  ctx.fillText(label, p.x, p.y + r + 5);
+  ctx.fillText(label, p.x, p.y + r + 6);
 
   ctx.restore();
 }
@@ -308,16 +309,16 @@ function renderWall(ctx, wall, tf) {
   const p2 = gridToPixel(bx, by, tf);
 
   ctx.save();
-  ctx.lineCap = 'butt';
-  ctx.strokeStyle = '#334155';
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#2d313b';
   ctx.lineWidth = Math.max(7, tf.cell * 0.14);
   ctx.beginPath();
   ctx.moveTo(p1.x, p1.y);
   ctx.lineTo(p2.x, p2.y);
   ctx.stroke();
 
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = Math.max(3, tf.cell * 0.06);
+  ctx.strokeStyle = '#181b21';
+  ctx.lineWidth = Math.max(2.5, tf.cell * 0.05);
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(p1.x, p1.y);
@@ -326,18 +327,18 @@ function renderWall(ctx, wall, tf) {
   ctx.restore();
 }
 
-function renderPiece(ctx, piece, tf, isSelected, nowMs) {
+function renderPiece(ctx, piece, tf, isSelected) {
   const center = gridToPixel(piece.x, piece.y, tf);
 
   ctx.save();
 
-  // Selection ring
+  // Steady tactile selection ring (no jarring pulse)
   if (isSelected) {
-    const pulse = 0.72 + 0.28 * Math.sin(nowMs * 0.008);
     ctx.save();
-    ctx.strokeStyle = `rgba(56, 189, 248, ${pulse.toFixed(2)})`;
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = PALETTE.steel;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
     ctx.arc(center.x, center.y, tf.cell * 0.48, 0, Math.PI * 2);
     ctx.stroke();
@@ -350,23 +351,16 @@ function renderPiece(ctx, piece, tf, isSelected, nowMs) {
     ctx.translate(center.x, center.y);
     ctx.rotate(rad);
 
-    // Equilateral glass triangle pointing along dispersion exit axis
+    // Matte frosted optical glass triangle
     const pts = [
       { x: -r * 0.65, y: -r * 0.85 },
       { x: r * 0.92, y: 0 },
       { x: -r * 0.65, y: r * 0.85 }
     ];
 
-    const glassGrad = ctx.createLinearGradient(-r, -r, r, r);
-    glassGrad.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
-    glassGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
-    glassGrad.addColorStop(1, 'rgba(56, 189, 248, 0.28)');
-
-    ctx.fillStyle = glassGrad;
-    ctx.strokeStyle = isSelected ? '#7dd3fc' : '#bae6fd';
-    ctx.lineWidth = isSelected ? 2.2 : 1.7;
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = isSelected ? 14 : 6;
+    ctx.fillStyle = 'rgba(235, 232, 224, 0.06)';
+    ctx.strokeStyle = isSelected ? PALETTE.chalk : 'rgba(180, 200, 218, 0.65)';
+    ctx.lineWidth = isSelected ? 2 : 1.5;
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     ctx.lineTo(pts[1].x, pts[1].y);
@@ -375,19 +369,18 @@ function renderPiece(ctx, piece, tf, isSelected, nowMs) {
     ctx.fill();
     ctx.stroke();
 
-    // Micro RGB spectrum ticks inside prism exit edge
-    ctx.shadowBlur = 0;
-    ctx.lineWidth = 1.6;
+    // Subtle RGB refraction ticks inside exit face
+    ctx.lineWidth = 1.5;
     const ticks = [
-      { y: -r * 0.26, c: '#ff3b5c' },
-      { y: 0, c: '#2ed573' },
-      { y: r * 0.26, c: '#38bdf8' }
+      { y: -r * 0.26, c: PALETTE.terracotta },
+      { y: 0, c: PALETTE.sage },
+      { y: r * 0.26, c: PALETTE.steel }
     ];
     for (const tk of ticks) {
       ctx.strokeStyle = tk.c;
       ctx.beginPath();
       ctx.moveTo(0, tk.y);
-      ctx.lineTo(r * 0.35, tk.y);
+      ctx.lineTo(r * 0.34, tk.y);
       ctx.stroke();
     }
   } else {
@@ -396,71 +389,66 @@ function renderPiece(ctx, piece, tf, isSelected, nowMs) {
     const p2 = gridToPixel(bx, by, tf);
 
     if (piece.type === 'mirror') {
-      // Backing casing
+      // Dark anodized backing bar
       ctx.lineCap = 'round';
-      ctx.strokeStyle = '#334155';
+      ctx.strokeStyle = '#323744';
       ctx.lineWidth = Math.max(6, tf.cell * 0.12);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
 
-      // Polished silver reflective surface
-      ctx.strokeStyle = isSelected ? '#ffffff' : '#e2e8f0';
-      ctx.shadowColor = '#94a3b8';
-      ctx.shadowBlur = isSelected ? 10 : 4;
-      ctx.lineWidth = Math.max(2.6, tf.cell * 0.05);
+      // Matte silvered optical face
+      ctx.strokeStyle = isSelected ? PALETTE.chalk : '#cbc9c0';
+      ctx.lineWidth = Math.max(2.4, tf.cell * 0.046);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     } else if (piece.type === 'splitter') {
       ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.38)';
+      ctx.strokeStyle = 'rgba(123, 167, 204, 0.28)';
       ctx.lineWidth = Math.max(6, tf.cell * 0.11);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
 
-      ctx.strokeStyle = '#bae6fd';
-      ctx.setLineDash([5, 4]);
-      ctx.lineWidth = Math.max(2.2, tf.cell * 0.045);
+      ctx.strokeStyle = isSelected ? PALETTE.chalk : '#a7c3dc';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = Math.max(2, tf.cell * 0.042);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
       ctx.setLineDash([]);
     } else if (piece.type === 'filter') {
-      const hex = MASK_HEX[piece.channelMask] || '#ffffff';
+      const hex = MASK_HEX[piece.channelMask] || PALETTE.chalk;
       ctx.lineCap = 'round';
       ctx.strokeStyle = hex;
-      ctx.shadowColor = hex;
-      ctx.shadowBlur = 10;
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = 0.78;
       ctx.lineWidth = Math.max(6, tf.cell * 0.12);
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
 
-      ctx.shadowBlur = 0;
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = PALETTE.bg;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.stroke();
     }
 
-    // Center pivot knob
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = isSelected ? '#38bdf8' : '#0f172a';
-    ctx.strokeStyle = isSelected ? '#ffffff' : '#64748b';
-    ctx.lineWidth = 1.4;
+    // Center pivot pin
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = isSelected ? PALETTE.steel : '#1c1f26';
+    ctx.strokeStyle = isSelected ? PALETTE.chalk : 'rgba(235, 232, 224, 0.35)';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.arc(center.x, center.y, Math.max(3.5, tf.cell * 0.065), 0, Math.PI * 2);
+    ctx.arc(center.x, center.y, Math.max(3.4, tf.cell * 0.062), 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
@@ -470,7 +458,7 @@ function renderPiece(ctx, piece, tf, isSelected, nowMs) {
 
 function renderAngleTelemetry(ctx, hitAngles, tf) {
   ctx.save();
-  ctx.font = `600 ${Math.max(9, Math.round(tf.cell * 0.155))}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+  ctx.font = `500 ${Math.max(9, Math.round(tf.cell * 0.155))}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
 
   const normalLen = tf.cell * 0.48;
   const arcRadius = tf.cell * 0.25;
@@ -479,8 +467,8 @@ function renderAngleTelemetry(ctx, hitAngles, tf) {
     const p = gridToPixel(ha.x, ha.y, tf);
 
     // Surface normal dashed vector
-    ctx.strokeStyle = '#ffb800';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = PALETTE.amber;
+    ctx.lineWidth = 1.2;
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
@@ -495,17 +483,16 @@ function renderAngleTelemetry(ctx, hitAngles, tf) {
     const dot = Math.max(-1, Math.min(1, ha.inX * ha.nx + ha.inY * ha.ny));
     const deg = Math.round((Math.acos(dot) * 180) / Math.PI);
 
-    // Draw shortest arcs from normal to incoming and reflected rays
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+    ctx.strokeStyle = 'rgba(123, 167, 204, 0.8)';
     ctx.lineWidth = 1.2;
     drawShortestArc(ctx, p.x, p.y, arcRadius, nAng, inAng);
-    ctx.strokeStyle = 'rgba(46, 213, 115, 0.78)';
+    ctx.strokeStyle = 'rgba(125, 196, 160, 0.8)';
     drawShortestArc(ctx, p.x, p.y, arcRadius, nAng, outAng);
 
     if (deg > 0) {
-      const tx = p.x + ha.nx * (normalLen + 10);
-      const ty = p.y + ha.ny * (normalLen + 10);
-      ctx.fillStyle = '#ffb800';
+      const tx = p.x + ha.nx * (normalLen + 11);
+      const ty = p.y + ha.ny * (normalLen + 11);
+      ctx.fillStyle = PALETTE.amber;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`${deg}°`, tx, ty);
@@ -524,11 +511,14 @@ function drawShortestArc(ctx, cx, cy, r, a1, a2) {
   ctx.stroke();
 }
 
-function mixTowardWhite(hex, factor) {
+function mixTowardChalk(hex, factor) {
   const num = parseInt(hex.slice(1), 16);
-  const r = Math.min(255, Math.round(((num >> 16) & 255) + (255 - ((num >> 16) & 255)) * factor));
-  const g = Math.min(255, Math.round(((num >> 8) & 255) + (255 - ((num >> 8) & 255)) * factor));
-  const b = Math.min(255, Math.round((num & 255) + (255 - (num & 255)) * factor));
+  const tr = 232;
+  const tg = 230;
+  const tb = 223;
+  const r = Math.min(255, Math.round(((num >> 16) & 255) + (tr - ((num >> 16) & 255)) * factor));
+  const g = Math.min(255, Math.round(((num >> 8) & 255) + (tg - ((num >> 8) & 255)) * factor));
+  const b = Math.min(255, Math.round((num & 255) + (tb - (num & 255)) * factor));
   return `rgb(${r},${g},${b})`;
 }
 
