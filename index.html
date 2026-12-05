@@ -1,746 +1,496 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Arcade Hub — Web Games Collection</title>
-  <meta name="description" content="A curated collection of high-performance web games built with pure HTML5, CSS3, WebGL, and modern JavaScript. Fast, responsive, dark glassmorphic design.">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VAISHNAV / GAMES</title>
+  <meta name="description" content="Interactive browser experiments in physics, math, and game systems." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313151a'/%3E%3Cpolygon points='16,7 25,24 7,24' fill='none' stroke='%237dc4a0' stroke-width='2'/%3E%3C/svg%3E" />
   <style>
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
-      box-sizing: border-box;
     }
 
     :root {
-      --bg-dark: #070b12;
-      --bg-surface: rgba(18, 28, 44, 0.70);
-      --bg-surface-hover: rgba(26, 40, 62, 0.85);
-      --border-subtle: rgba(255, 255, 255, 0.10);
-      --border-highlight: rgba(255, 255, 255, 0.22);
-      --text-main: #f0f6fc;
-      --text-muted: #8b9bb4;
-      --cyan-accent: #00dcff;
-      --cyan-glow: rgba(0, 220, 255, 0.28);
-      --amber-accent: #d97d10;
-      --amber-glow: rgba(217, 125, 16, 0.30);
-      --radius-xl: 20px;
-      --radius-lg: 14px;
-      --radius-md: 10px;
-      --radius-sm: 6px;
+      --bg: #13151a;
+      --surface: #1a1d24;
+      --surface-hover: #20242d;
+      --border: rgba(232, 230, 223, 0.08);
+      --border-hover: rgba(232, 230, 223, 0.18);
+      --text: #e8e6df;
+      --muted: #8c919c;
+      --accent: #7dc4a0;
+      --sand: #d6b88d;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text);
     }
 
     body {
-      min-height: 100vh;
-      background-color: var(--bg-dark);
-      background-image: 
-        radial-gradient(circle at 20% 15%, rgba(0, 220, 255, 0.08) 0%, transparent 45%),
-        radial-gradient(circle at 80% 85%, rgba(217, 125, 16, 0.08) 0%, transparent 45%),
-        radial-gradient(ellipse at 50% 50%, #0d1524 0%, #060910 100%);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(to right, rgba(232, 230, 223, 0.018) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(232, 230, 223, 0.018) 1px, transparent 1px);
+      background-size: 48px 48px;
+      color: var(--text);
+      font-family: var(--font-sans);
       line-height: 1.5;
-      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
       display: flex;
       flex-direction: column;
     }
 
-    /* Ambient Canvas */
-    #ambientCanvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 0;
-      opacity: 0.6;
-    }
-
-    /* Content Shell */
-    .hub-container {
-      position: relative;
-      z-index: 1;
-      max-width: 1140px;
-      margin: 0 auto;
-      padding: 40px 24px 60px;
+    .studio-shell {
       width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 64px 24px 48px;
       flex: 1;
       display: flex;
       flex-direction: column;
     }
 
-    /* Header */
-    .hub-header {
-      text-align: center;
-      margin-bottom: 48px;
-    }
-
-    .badge-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border-subtle);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: #93c5fd;
-      margin-bottom: 16px;
-      backdrop-filter: blur(8px);
-    }
-
-    .hub-title {
-      font-size: clamp(32px, 5vw, 48px);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
-      margin-bottom: 14px;
-      background: linear-gradient(135deg, #ffffff 30%, #b8cde4 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .hub-desc {
-      font-size: clamp(15px, 2vw, 17px);
-      color: var(--text-muted);
-      max-width: 640px;
-      margin: 0 auto 24px;
-    }
-
-    .hub-meta-links {
+    /* Quiet Left-Aligned Header */
+    .studio-header {
       display: flex;
-      justify-content: center;
-      gap: 12px;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      padding-bottom: 32px;
+      margin-bottom: 40px;
+      border-bottom: 1px solid var(--border);
       flex-wrap: wrap;
     }
 
-    .meta-link {
+    .header-copy {
+      max-width: 580px;
+    }
+
+    .studio-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .studio-title span {
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .studio-subtitle {
+      font-size: 0.94rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .header-repo-link {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: var(--radius-md);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-muted);
-      font-size: 13px;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--muted);
       text-decoration: none;
-      transition: all 0.2s ease;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
     }
 
-    .meta-link:hover {
-      color: var(--text-main);
-      background: rgba(255, 255, 255, 0.09);
-      border-color: var(--border-highlight);
+    .header-repo-link:hover {
+      color: var(--text);
+      border-color: var(--border-hover);
+      background: var(--surface-hover);
     }
 
-    /* Games Grid */
+    /* Curated Game Grid */
     .games-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 28px;
-      margin-bottom: 48px;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 24px;
+      flex: 1;
+      align-content: start;
     }
 
-    /* Game Card */
-    .game-card {
+    .game-tile {
       position: relative;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-xl);
-      padding: 32px 28px;
-      backdrop-filter: blur(16px);
       display: flex;
       flex-direction: column;
-      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
-      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 24px;
+      transition: background-color 150ms ease, border-color 150ms ease;
     }
 
-    .game-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--border-highlight);
+    .game-tile:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-hover);
     }
 
-    .game-card.card-matrix {
-      border-top: 2px solid rgba(0, 220, 255, 0.45);
-    }
-    .game-card.card-matrix:hover {
-      box-shadow: 0 16px 36px var(--cyan-glow);
-    }
-
-    .game-card.card-geotrivia {
-      border-top: 2px solid rgba(217, 125, 16, 0.45);
-    }
-    .game-card.card-geotrivia:hover {
-      box-shadow: 0 16px 36px var(--amber-glow);
-    }
-
-    .game-card.card-meadow {
-      border-top: 2px solid rgba(46, 204, 113, 0.45);
-    }
-    .game-card.card-meadow:hover {
-      box-shadow: 0 16px 36px rgba(46, 204, 113, 0.28);
-    }
-
-    .card-top {
+    .tile-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 18px;
-    }
-
-    .card-icon-wrap {
-      width: 48px;
-      height: 48px;
-      border-radius: var(--radius-lg);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 24px;
-    }
-
-    .card-matrix .card-icon-wrap {
-      background: rgba(0, 220, 255, 0.12);
-      border: 1px solid rgba(0, 220, 255, 0.3);
-    }
-
-    .card-geotrivia .card-icon-wrap {
-      background: rgba(217, 125, 16, 0.12);
-      border: 1px solid rgba(217, 125, 16, 0.3);
-    }
-
-    .card-meadow .card-icon-wrap {
-      background: rgba(46, 204, 113, 0.12);
-      border: 1px solid rgba(46, 204, 113, 0.3);
-    }
-
-    .card-rfd .card-icon-wrap {
-      background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-    }
-
-    .card-badge {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-
-    .card-matrix .card-badge {
-      background: rgba(0, 220, 255, 0.14);
-      color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-    }
-
-    .card-geotrivia .card-badge {
-      background: rgba(217, 125, 16, 0.14);
-      color: #fb923c;
-      border: 1px solid rgba(251, 146, 60, 0.3);
-    }
-
-    .card-meadow .card-badge {
-      background: rgba(46, 204, 113, 0.14);
-      color: #4ade80;
-      border: 1px solid rgba(74, 222, 128, 0.3);
-    }
-
-    .card-rfd .card-badge {
-      background: rgba(239, 68, 68, 0.14);
-      color: #f87171;
-      border: 1px solid rgba(248, 113, 113, 0.3);
-    }
-
-    .card-title {
-      font-size: 24px;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .card-desc {
-      font-size: 14.5px;
-      color: var(--text-muted);
-      line-height: 1.55;
-      margin-bottom: 22px;
-      flex: 1;
-    }
-
-    /* Tags */
-    .feature-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 28px;
-    }
-
-    .tag {
-      font-size: 11.5px;
-      padding: 3px 8px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #cbd5e1;
-    }
-
-    /* Buttons */
-    .card-actions {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-    }
-
-    .btn-play {
-      flex: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: var(--radius-md);
-      font-size: 14px;
-      font-weight: 700;
-      text-decoration: none;
-      transition: all 0.2s ease;
-      cursor: pointer;
-    }
-
-    .card-matrix .btn-play {
-      background: #00dcff;
-      color: #041018;
-      box-shadow: 0 4px 14px rgba(0, 220, 255, 0.35);
-    }
-    .card-matrix .btn-play:hover {
-      background: #38e1ff;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(0, 220, 255, 0.50);
-    }
-
-    .card-geotrivia .btn-play {
-      background: #d97d10;
-      color: #140d04;
-      box-shadow: 0 4px 14px rgba(217, 125, 16, 0.35);
-    }
-    .card-geotrivia .btn-play:hover {
-      background: #e6881c;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(217, 125, 16, 0.50);
-    }
-
-    .card-meadow .btn-play {
-      background: #22c55e;
-      color: #052e16;
-      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.35);
-    }
-    .card-meadow .btn-play:hover {
-      background: #16a34a;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.50);
-    }
-
-    .card-rfd .btn-play {
-      background: #ef4444;
-      color: #1a0505;
-      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
-    }
-    .card-rfd .btn-play:hover {
-      background: #dc2626;
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.50);
-    }
-
-    .btn-docs {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px 14px;
-      border-radius: var(--radius-md);
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-muted);
-      font-size: 13px;
-      text-decoration: none;
-      transition: all 0.2s ease;
-    }
-
-    .btn-docs:hover {
-      background: rgba(255, 255, 255, 0.1);
-      color: var(--text-main);
-      border-color: var(--border-highlight);
-    }
-
-    /* Architecture / Specs Section */
-    .specs-section {
-      background: rgba(255, 255, 255, 0.02);
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-xl);
-      padding: 28px;
-      margin-bottom: 40px;
-    }
-
-    .specs-title {
-      font-size: 16px;
-      font-weight: 700;
-      color: #ffffff;
+      gap: 12px;
       margin-bottom: 16px;
+    }
+
+    .tile-index {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .tile-category {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--sand);
+    }
+
+    .tile-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .tile-desc {
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 24px;
+      flex: 1;
+    }
+
+    .tile-footer {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
     }
 
-    .specs-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 20px;
+    .tile-tags {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
     }
 
-    .spec-item h4 {
-      font-size: 13px;
-      color: #94a3b8;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 6px;
+    .tech-tag {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--muted);
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: rgba(19, 21, 26, 0.55);
+      white-space: nowrap;
     }
 
-    .spec-item p {
-      font-size: 13.5px;
-      color: #e2e8f0;
-      line-height: 1.45;
+    .tile-actions {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
-    /* Footer */
-    .hub-footer {
-      text-align: center;
-      padding-top: 20px;
-      border-top: 1px solid var(--border-subtle);
-      color: #64748b;
-      font-size: 13px;
-    }
-
-    .hub-footer a {
-      color: #94a3b8;
+    .docs-link {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
       text-decoration: none;
+      transition: color 150ms ease;
     }
 
-    .hub-footer a:hover {
-      color: #ffffff;
+    .docs-link:hover {
+      color: var(--text);
+    }
+
+    .play-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
+
+    /* Full-card hit area while keeping separate Docs link interactive */
+    .play-link::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .play-link span.arrow {
+      display: inline-block;
+      transition: transform 150ms ease;
+    }
+
+    .game-tile:hover .play-link {
+      color: var(--accent);
+    }
+
+    .game-tile:hover .play-link span.arrow {
+      transform: translateX(3px);
+    }
+
+    /* Clean keyboard focus states */
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    .play-link:focus-visible {
+      outline: none;
+    }
+
+    .play-link:focus-visible::after {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 10px;
+    }
+
+    /* Minimal Hairline Footer */
+    .studio-footer {
+      margin-top: 56px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .studio-footer a {
+      color: var(--muted);
+      text-decoration: none;
+      transition: color 150ms ease;
+    }
+
+    .studio-footer a:hover {
+      color: var(--text);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
     }
 
     @media (max-width: 640px) {
-      .hub-container {
-        padding: 24px 16px 40px;
+      .studio-shell {
+        padding: 36px 18px 32px;
       }
-      .game-card {
-        padding: 24px 20px;
+
+      .studio-header {
+        margin-bottom: 28px;
+        padding-bottom: 24px;
       }
-      .hub-header {
-        margin-bottom: 32px;
+
+      .games-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+
+      .game-tile {
+        padding: 20px;
+      }
+
+      .studio-footer {
+        margin-top: 40px;
       }
     }
   </style>
 </head>
 <body>
-
-  <canvas id="ambientCanvas"></canvas>
-
-  <div class="hub-container">
-
-    <!-- Header -->
-    <header class="hub-header">
-      <div class="badge-pill">
-        <span>⚡ High-Performance Web Games</span>
+  <div class="studio-shell">
+    <header class="studio-header">
+      <div class="header-copy">
+        <h1 class="studio-title">VAISHNAV <span>/</span> GAMES</h1>
+        <p class="studio-subtitle">Interactive browser experiments in physics, math, and game systems.</p>
       </div>
-      <h1 class="hub-title">Web Games Collection</h1>
-      <p class="hub-desc">
-        Pure HTML5, CSS3, modern JavaScript, and WebGL. Fast, responsive, dark glassmorphic design, and 100% self-contained with zero runtime bloat.
-      </p>
-      <div class="hub-meta-links">
-        <a href="https://github.com/vaishnavkk/Games" target="_blank" rel="noopener noreferrer" class="meta-link">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
-          <span>GitHub Repository</span>
-        </a>
-        <a href="#about" class="meta-link">
-          <span>⚙️ Tech Architecture</span>
-        </a>
-      </div>
+      <a href="https://github.com/vaishnavkk/Games" target="_blank" rel="noopener noreferrer" class="header-repo-link">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+        </svg>
+        <span>github.com/vaishnavkk/Games</span>
+      </a>
     </header>
 
-    <!-- Games Grid -->
     <main class="games-grid">
-
-      <!-- Card 1: Matrixfall -->
-      <article class="game-card card-matrix">
-        <div class="card-top">
-          <div class="card-icon-wrap">🧱</div>
-          <span class="card-badge">Arcade • Canvas 2D</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">01</span>
+          <span class="tile-category">OPTICS</span>
         </div>
-        <h2 class="card-title">Matrixfall</h2>
-        <p class="card-desc">
-          Dark frosted glassmorphic falling blocks reimagined with Matrix Surge bullet time, Quantum Phase Blocks that pass through solids, and dynamic acceleration.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">⚡ Matrix Surge</span>
-          <span class="tag">✨ Quantum Phase</span>
-          <span class="tag">🚀 Dynamic Gravity</span>
-          <span class="tag">📱 Touch Gestures</span>
-          <span class="tag">🎵 Synthesizer SFX</span>
-        </div>
-        <div class="card-actions">
-          <a href="matrix-fall/" class="btn-play">
-            <span>🕹️ Play Matrixfall</span>
-          </a>
-          <a href="matrix-fall/README.md" class="btn-docs" title="View Matrixfall Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">PRISM</h2>
+        <p class="tile-desc">Align mirrors, splitters, and glass prisms to blend additive RGB wavelengths into locked targets.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Canvas 2D</span>
+            <span class="tech-tag">Raytracer</span>
+          </div>
+          <div class="tile-actions">
+            <a href="prism/README.md" class="docs-link" aria-label="PRISM documentation">Docs</a>
+            <a href="prism/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
 
-      <!-- Card 2: GeoTrivia: Earth Explorer -->
-      <article class="game-card card-geotrivia">
-        <div class="card-top">
-          <div class="card-icon-wrap">🌍</div>
-          <span class="card-badge">3D WebGL • Trivia</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">02</span>
+          <span class="tile-category">VECTOR MATH</span>
         </div>
-        <h2 class="card-title">GeoTrivia: Earth Explorer</h2>
-        <p class="card-desc">
-          Master world geography on a high-precision 3D globe. Identify 195 sovereign nations directly on the sphere, unlock rich cultural memory anchors, and inspect exact coordinates.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">🌐 Three.js 3D Globe</span>
-          <span class="tag">🏛️ Memory Vault Dossier</span>
-          <span class="tag">🗺️ Google Maps &amp; OSM</span>
-          <span class="tag">🇮🇳 Sovereign Boundaries</span>
-          <span class="tag">🆓 Free Clue System</span>
-        </div>
-        <div class="card-actions">
-          <a href="earth-trivia/" class="btn-play">
-            <span>🌍 Play GeoTrivia</span>
-          </a>
-          <a href="earth-trivia/README.md" class="btn-docs" title="View GeoTrivia Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">Aegis Vector</h2>
+        <p class="tile-desc">2D airspace radar command with quadratic lead-pursuit intercepts, threat scoring, and live CPA vectors.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Canvas 2D</span>
+            <span class="tech-tag">Web Audio</span>
+          </div>
+          <div class="tile-actions">
+            <a href="aegis-vector/README.md" class="docs-link" aria-label="Aegis Vector documentation">Docs</a>
+            <a href="aegis-vector/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
 
-      <!-- Card 3: Tricky Meadow -->
-      <article class="game-card card-meadow">
-        <div class="card-top">
-          <div class="card-icon-wrap">🌱</div>
-          <span class="card-badge">Puzzle • Educational</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">03</span>
+          <span class="tile-category">STRATEGY</span>
         </div>
-        <h2 class="card-title">Tricky Meadow</h2>
-        <p class="card-desc">
-          Kids' trick-puzzle game (ages 6–10) in a warm watercolor meadow. Solve 18 science tricks across animals, space, and the human body with Moss the leaf-sprite.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">🌿 18 Verified Puzzles</span>
-          <span class="tag">🎨 Ghibli-Style Watercolor</span>
-          <span class="tag">✨ 3 Meadow Levels</span>
-          <span class="tag">🗣️ Read Aloud Voice</span>
-          <span class="tag">🔒 100% Kid-Safe &amp; Offline</span>
-        </div>
-        <div class="card-actions">
-          <a href="tricky-meadow/dist/" class="btn-play">
-            <span>🌱 Play Tricky Meadow</span>
-          </a>
-          <a href="tricky-meadow/README.md" class="btn-docs" title="View Tricky Meadow Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">Robot Factory Defense</h2>
+        <p class="tile-desc">Deterministic grid tower defense balancing dual Scrap and Circuit economies across 15 escalating waves.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Canvas 2D</span>
+            <span class="tech-tag">60Hz Sim</span>
+          </div>
+          <div class="tile-actions">
+            <a href="robot-factory-defense/README.md" class="docs-link" aria-label="Robot Factory Defense documentation">Docs</a>
+            <a href="robot-factory-defense/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
 
-      <!-- Card 4: Robot Factory Defense -->
-      <article class="game-card card-rfd">
-        <div class="card-top">
-          <div class="card-icon-wrap">🤖</div>
-          <span class="card-badge">Strategy • Tower Defense</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">04</span>
+          <span class="tile-category">3D GLOBE</span>
         </div>
-        <h2 class="card-title">Robot Factory Defense</h2>
-        <p class="card-desc">
-          Tactical sci-fi grid tower defense. Deploy kinetic, cryo, arc, and rocket turrets, balance dual Scrap &amp; Circuit economies, research permanent Workshop upgrades, and repel 15 waves of rogue automata.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">🤖 15 Waves &amp; Bosses</span>
-          <span class="tag">⚡ Dual Resource Economy</span>
-          <span class="tag">🔬 6 Workshop Upgrades</span>
-          <span class="tag">🎯 First / Nearest Targeting</span>
-          <span class="tag">🕹️ Pure Canvas2D Engine</span>
-        </div>
-        <div class="card-actions">
-          <a href="robot-factory-defense/" class="btn-play">
-            <span>🤖 Play Robot Factory</span>
-          </a>
-          <a href="robot-factory-defense/README.md" class="btn-docs" title="View Robot Factory Defense Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">GeoTrivia: Earth Explorer</h2>
+        <p class="tile-desc">Spin a spherical 3D globe to locate 195 sovereign nations, inspect borders, and unlock geographic dossiers.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Three.js</span>
+            <span class="tech-tag">WebGL</span>
+          </div>
+          <div class="tile-actions">
+            <a href="earth-trivia/README.md" class="docs-link" aria-label="GeoTrivia documentation">Docs</a>
+            <a href="earth-trivia/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
 
-      <!-- Card 5: Pulse Dodge -->
-      <article class="game-card card-matrix">
-        <div class="card-top">
-          <div class="card-icon-wrap">⚡</div>
-          <span class="card-badge">Arcade • Action</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">05</span>
+          <span class="tile-category">ARCADE</span>
         </div>
-        <h2 class="card-title">Pulse Dodge</h2>
-        <p class="card-desc">
-          Fast 60fps neon arena dodge game. Collect energy cores, skim past drones for graze combos, and unleash radial Pulse Blasts. Smooth mouse, touch, and keyboard controls.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">⚡ Pulse Blast</span>
-          <span class="tag">✨ Graze Combos</span>
-          <span class="tag">🕹️ 60fps Canvas2D</span>
-          <span class="tag">📱 Touch &amp; Keyboard</span>
-          <span class="tag">🎵 Synth SFX</span>
-        </div>
-        <div class="card-actions">
-          <a href="pulse-dodge/" class="btn-play">
-            <span>⚡ Play Pulse Dodge</span>
-          </a>
-          <a href="pulse-dodge/README.md" class="btn-docs" title="View Pulse Dodge Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">Pulse Dodge</h2>
+        <p class="tile-desc">60fps arena survival built around tight drone grazing combos and charged radial Pulse Blasts.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Canvas 2D</span>
+            <span class="tech-tag">Zero-Deps</span>
+          </div>
+          <div class="tile-actions">
+            <a href="pulse-dodge/README.md" class="docs-link" aria-label="Pulse Dodge documentation">Docs</a>
+            <a href="pulse-dodge/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
 
-      <!-- Card 6: Aegis Vector -->
-      <article class="game-card card-rfd">
-        <div class="card-top">
-          <div class="card-icon-wrap">📡</div>
-          <span class="card-badge">Simulation • Radar Command</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">06</span>
+          <span class="tile-category">PUZZLE</span>
         </div>
-        <h2 class="card-title">Aegis Vector</h2>
-        <p class="card-desc">
-          Minimalist 2D radar intercept &amp; airspace command simulation. Scramble interceptors with quadratic lead-pursuit math, inspect live threat scores &amp; CPA warnings, and defend the core.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">📐 Lead-Pursuit Math</span>
-          <span class="tag">⚠️ CPA Detection</span>
-          <span class="tag">📡 Phosphor Radar</span>
-          <span class="tag">🛰️ Telemetry [T]</span>
-          <span class="tag">🎵 Synth SFX</span>
-        </div>
-        <div class="card-actions">
-          <a href="aegis-vector/" class="btn-play">
-            <span>📡 Play Aegis Vector</span>
-          </a>
-          <a href="aegis-vector/README.md" class="btn-docs" title="View Aegis Vector Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">Tricky Meadow</h2>
+        <p class="tile-desc">18 tactile science-trick puzzles covering animals, space, and mechanics designed for young explorers.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Canvas 2D</span>
+            <span class="tech-tag">Web Audio</span>
+          </div>
+          <div class="tile-actions">
+            <a href="tricky-meadow/README.md" class="docs-link" aria-label="Tricky Meadow documentation">Docs</a>
+            <a href="tricky-meadow/dist/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
 
-      <!-- Card 7: PRISM -->
-      <article class="game-card card-geotrivia">
-        <div class="card-top">
-          <div class="card-icon-wrap">🔺</div>
-          <span class="card-badge">Puzzle • Optical Raytracer</span>
+      <article class="game-tile">
+        <div class="tile-top">
+          <span class="tile-index">07</span>
+          <span class="tile-category">ARCADE</span>
         </div>
-        <h2 class="card-title">PRISM</h2>
-        <p class="card-desc">
-          Minimalist 2D laser reflection &amp; prism dispersion puzzle bench. Align mirrors, splitters, and RGB filters to blend wavelengths cleanly across 12 handcrafted puzzles.
-        </p>
-        <div class="feature-tags">
-          <span class="tag">🌈 RGB Dispersion</span>
-          <span class="tag">💎 Additive Mixing</span>
-          <span class="tag">📐 Angles [A]</span>
-          <span class="tag">📱 Unified Pointer</span>
-          <span class="tag">🔔 Crystal Chimes</span>
-        </div>
-        <div class="card-actions">
-          <a href="prism/" class="btn-play">
-            <span>🔺 Play PRISM</span>
-          </a>
-          <a href="prism/README.md" class="btn-docs" title="View PRISM Documentation">
-            <span>Docs</span>
-          </a>
+        <h2 class="tile-title">Matrixfall</h2>
+        <p class="tile-desc">Falling-block puzzle upgraded with Matrix Surge bullet time and solid-passing Quantum Phase blocks.</p>
+        <div class="tile-footer">
+          <div class="tile-tags">
+            <span class="tech-tag">Canvas 2D</span>
+            <span class="tech-tag">Zero-Deps</span>
+          </div>
+          <div class="tile-actions">
+            <a href="matrix-fall/README.md" class="docs-link" aria-label="Matrixfall documentation">Docs</a>
+            <a href="matrix-fall/" class="play-link">Play <span class="arrow" aria-hidden="true">&rarr;</span></a>
+          </div>
         </div>
       </article>
-
     </main>
 
-    <!-- Tech Specs Summary -->
-    <section class="specs-section" id="about">
-      <h3 class="specs-title">
-        <span>🛠️ Engine &amp; Technical Architecture</span>
-      </h3>
-      <div class="specs-grid">
-        <div class="spec-item">
-          <h4>Rendering &amp; Graphics</h4>
-          <p>Dual-buffered 2D canvas for Matrixfall; Three.js WebGL GPU pipeline with 8192×4096 cartographic rasterization and Line2 spherical vector meshes for GeoTrivia.</p>
-        </div>
-        <div class="spec-item">
-          <h4>Procedural Audio</h4>
-          <p>Web Audio API dynamic oscillator sound synthesis across both games with zero external audio assets or audio file dependencies.</p>
-        </div>
-        <div class="spec-item">
-          <h4>Cross-Device Controls</h4>
-          <p>Seamless support for desktop keyboard shortcuts, mouse orbital navigation, and responsive mobile gesture suites (virtual d-pads, touch raycasts, and ergonomic bottom sheets).</p>
-        </div>
+    <footer class="studio-footer">
+      <span>Built by <a href="https://github.com/vaishnavkk" target="_blank" rel="noopener noreferrer">vaishnavkk</a></span>
+      <div class="footer-links">
+        <a href="LICENSE">MIT License</a>
+        <a href="https://github.com/vaishnavkk/Games" target="_blank" rel="noopener noreferrer">GitHub &nearr;</a>
       </div>
-    </section>
-
-    <!-- Footer -->
-    <footer class="hub-footer">
-      <p>
-        Open source under the <a href="LICENSE">MIT License</a> • Maintained by <a href="https://github.com/vaishnavkk" target="_blank" rel="noopener noreferrer">vaishnavkk</a>
-      </p>
     </footer>
-
   </div>
-
-  <script>
-    // Lightweight ambient star/particle background
-    const canvas = document.getElementById('ambientCanvas');
-    const ctx = canvas.getContext('2d');
-    let width, height;
-    const particles = [];
-    const count = 45;
-
-    function resize() {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    for (let i = 0; i < count; i++) {
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        r: Math.random() * 1.5 + 0.5,
-        alpha: Math.random() * 0.5 + 0.2
-      });
-    }
-
-    function render() {
-      ctx.clearRect(0, 0, width, height);
-      for (const p of particles) {
-        p.x += p.vx;
-        p.y += p.vy;
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
-
-        ctx.fillStyle = `rgba(160, 200, 240, ${p.alpha})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      requestAnimationFrame(render);
-    }
-    render();
-  </script>
 </body>
 </html>
