@@ -2,7 +2,7 @@
 
 **Seven handcrafted, zero-install browser games built with pure HTML5 Canvas2D, WebGL, ES Modules, and procedural Web Audio.**
 
-Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, offline-ready, mobile-friendly, and zero ads or tracking.
+Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, **installable offline-capable Progressive Web App (PWA)**, mobile-friendly, and zero ads or tracking. When supported by your browser, use the subtle **`INSTALL`** button in the header to add the arcade to your device for offline play.
 
 ## The Collection
 
@@ -48,7 +48,10 @@ Games/
 ├── aegis-vector/
 ├── prism/
 ├── docs/
+├── icons/
 ├── index.html
+├── manifest.json
+├── sw.js
 └── README.md
 ```
 

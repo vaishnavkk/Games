@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VAISHNAV / GAMES</title>
   <meta name="description" content="Interactive browser experiments in physics, math, and game systems." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2313151a'/%3E%3Cpolygon points='16,7 25,24 7,24' fill='none' stroke='%237dc4a0' stroke-width='2'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#13151a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Games" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
   <style>
     *,
     *::before,
@@ -92,6 +98,39 @@
       font-size: 0.94rem;
       color: var(--muted);
       line-height: 1.5;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .install-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: rgba(125, 196, 160, 0.08);
+      border: 1px solid rgba(125, 196, 160, 0.28);
+      border-radius: 6px;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+
+    .install-btn:hover {
+      background: rgba(125, 196, 160, 0.16);
+      border-color: rgba(125, 196, 160, 0.48);
+      color: var(--text);
+    }
+
+    .install-btn.hidden {
+      display: none;
     }
 
     .header-repo-link {
@@ -341,12 +380,15 @@
         <h1 class="studio-title">VAISHNAV <span>/</span> GAMES</h1>
         <p class="studio-subtitle">Interactive browser experiments in physics, math, and game systems.</p>
       </div>
-      <a href="https://github.com/vaishnavkk/Games" target="_blank" rel="noopener noreferrer" class="header-repo-link">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-        </svg>
-        <span>github.com/vaishnavkk/Games</span>
-      </a>
+      <div class="header-actions">
+        <button id="btn-install" class="install-btn hidden" type="button" title="Install Games Hub App">INSTALL</button>
+        <a href="https://github.com/vaishnavkk/Games" target="_blank" rel="noopener noreferrer" class="header-repo-link">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+          </svg>
+          <span>github.com/vaishnavkk/Games</span>
+        </a>
+      </div>
     </header>
 
     <main class="games-grid">
@@ -492,5 +534,44 @@
       </div>
     </footer>
   </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
+
+    const installBtn = document.getElementById('btn-install');
+    let deferredInstallPrompt = null;
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+
+    if (!isStandalone && installBtn) {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        installBtn.classList.remove('hidden');
+      });
+
+      installBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        installBtn.classList.add('hidden');
+        try {
+          await deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+        } catch {
+          // ignore user dismissal
+        }
+        deferredInstallPrompt = null;
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        installBtn.classList.add('hidden');
+      });
+    }
+  </script>
 </body>
 </html>
