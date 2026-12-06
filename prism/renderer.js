@@ -128,18 +128,18 @@ export function renderScene(ctx, state, nowMs) {
 
   // 4. Static walls
   for (const wall of level.walls || []) {
-    renderWall(ctx, wall, tf);
+    renderWall(ctx, wall, tf, wall.id === selectedId);
   }
 
   // 5. Emitters
   for (const em of level.emitters) {
-    renderEmitter(ctx, em, tf);
+    renderEmitter(ctx, em, tf, em.id === selectedId);
   }
 
   // 6. Receivers
   for (const rec of level.receivers) {
     const recMask = trace.receiverMasks.get(rec.id) || 0;
-    renderReceiver(ctx, rec, recMask, tf, chargeRatio);
+    renderReceiver(ctx, rec, recMask, tf, chargeRatio, rec.id === selectedId);
   }
 
   // 7. Interactive optical pieces
@@ -199,11 +199,25 @@ function renderBeams(ctx, segments, tf) {
   ctx.restore();
 }
 
-function renderEmitter(ctx, em, tf) {
+function renderSelectionRing(ctx, cx, cy, tf) {
+  ctx.save();
+  ctx.strokeStyle = PALETTE.steel;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.arc(cx, cy, tf.cell * 0.48, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function renderEmitter(ctx, em, tf, isSelected = false) {
   const p = gridToPixel(em.x, em.y, tf);
   const rad = degToRad(em.angleDeg || 0);
   const r = tf.cell * 0.3;
   const hex = MASK_HEX[em.mask] || PALETTE.chalk;
+
+  if (isSelected) renderSelectionRing(ctx, p.x, p.y, tf);
 
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -238,12 +252,14 @@ function renderEmitter(ctx, em, tf) {
   ctx.restore();
 }
 
-function renderReceiver(ctx, rec, currentMask, tf, chargeRatio) {
+function renderReceiver(ctx, rec, currentMask, tf, chargeRatio, isSelected = false) {
   const p = gridToPixel(rec.x, rec.y, tf);
   const r = tf.cell * RECEIVER_RADIUS;
   const reqHex = MASK_HEX[rec.requiredMask] || PALETTE.chalk;
   const curHex = MASK_HEX[currentMask] || null;
   const matched = currentMask === rec.requiredMask;
+
+  if (isSelected) renderSelectionRing(ctx, p.x, p.y, tf);
 
   ctx.save();
 
@@ -303,10 +319,13 @@ function renderReceiver(ctx, rec, currentMask, tf, chargeRatio) {
   ctx.restore();
 }
 
-function renderWall(ctx, wall, tf) {
+function renderWall(ctx, wall, tf, isSelected = false) {
   const { ax, ay, bx, by } = getSegmentEndpoints(wall);
   const p1 = gridToPixel(ax, ay, tf);
   const p2 = gridToPixel(bx, by, tf);
+  const center = gridToPixel(wall.x, wall.y, tf);
+
+  if (isSelected) renderSelectionRing(ctx, center.x, center.y, tf);
 
   ctx.save();
   ctx.lineCap = 'round';

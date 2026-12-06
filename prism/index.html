@@ -17,14 +17,25 @@
           <span>PRISM</span>
         </div>
         <span id="solved-count" class="solved-pill">0/50 SOLVED</span>
+        <span id="custom-badge" class="custom-pill hidden">CUSTOM PUZZLE</span>
       </div>
 
       <div class="controls-bar">
-        <div class="level-nav">
+        <div id="campaign-nav" class="level-nav">
           <button id="btn-prev" class="icon-btn" type="button" title="Previous Level">&larr;</button>
           <button id="btn-level-modal" class="level-trigger" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open Level Directory">LVL 01 / 50</button>
           <button id="btn-next" class="icon-btn" type="button" title="Next Level">&rarr;</button>
         </div>
+
+        <button id="btn-sandbox" class="ctrl-btn" type="button" aria-pressed="false" title="Toggle Sandbox Level Editor">SANDBOX</button>
+
+        <div id="sandbox-controls" class="sandbox-controls hidden">
+          <button id="btn-test-mode" class="ctrl-btn" type="button" aria-pressed="false" title="Switch between Edit and Test-Play">TEST</button>
+          <button id="btn-share-link" class="ctrl-btn" type="button" title="Copy Shareable Custom Puzzle URL">SHARE LINK</button>
+          <button id="btn-clear-grid" class="ctrl-btn" type="button" title="Clear Sandbox Grid">CLEAR</button>
+        </div>
+
+        <button id="btn-return-campaign" class="ctrl-btn hidden" type="button">RETURN TO CAMPAIGN</button>
         <button id="btn-reset" class="ctrl-btn" type="button">RESET</button>
         <button id="btn-angles" class="ctrl-btn" type="button" aria-pressed="false" title="Show Surface Normals &amp; Incidence Angles (A)">ANGLES [A]</button>
         <button id="btn-mute" class="ctrl-btn" type="button" aria-pressed="true" title="Toggle Audio (M)">SOUND: ON</button>
@@ -42,6 +53,8 @@
     <main id="board-stage" class="board-stage">
       <canvas id="prism-canvas"></canvas>
 
+      <div id="toast-banner" class="toast-banner hidden" role="status" aria-live="polite"></div>
+
       <div id="win-banner" class="win-banner hidden" role="status" aria-live="polite">
         <div class="win-card">
           <div class="win-kicker">OPTICAL LOCK CONFIRMED</div>
@@ -52,12 +65,42 @@
       </div>
     </main>
 
+    <div id="sandbox-bar" class="sandbox-bar hidden" aria-label="Sandbox Editor Tools">
+      <div class="tool-group">
+        <span class="tool-group-label">WORLD</span>
+        <button class="tool-btn" type="button" data-tool="emitter">
+          <span class="tool-dot" data-dot="emitter"></span>EMITTER
+        </button>
+        <button class="tool-btn" type="button" data-tool="receiver">
+          <span class="tool-dot" data-dot="receiver"></span>RECEIVER
+        </button>
+        <button class="tool-btn" type="button" data-tool="wall">WALL</button>
+      </div>
+
+      <div class="tool-group">
+        <span class="tool-group-label">OPTICS</span>
+        <button class="tool-btn active" type="button" data-tool="mirror">MIRROR</button>
+        <button class="tool-btn" type="button" data-tool="prism">PRISM</button>
+        <button class="tool-btn" type="button" data-tool="splitter">SPLITTER</button>
+        <button class="tool-btn" type="button" data-tool="filter">
+          <span class="tool-dot" data-dot="filter"></span>FILTER
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button class="tool-btn" type="button" data-tool="select">MOVE</button>
+        <button class="tool-btn tool-danger" type="button" data-tool="erase">ERASER</button>
+      </div>
+    </div>
+
     <footer class="bottom-bar">
       <div id="selected-info" class="selected-info">SELECT AN ELEMENT</div>
 
       <div class="rotate-controls">
         <button id="btn-rot-left" class="rot-btn" type="button" title="Rotate Counter-Clockwise (Q / Left Arrow; Shift for 15°)">&#8634; -45&deg;</button>
         <button id="btn-rot-right" class="rot-btn" type="button" title="Rotate Clockwise (R / E / Right Arrow; Shift for 15°)">+45&deg; &#8635;</button>
+        <button id="btn-cycle-color" class="ctrl-btn hidden" type="button" title="Cycle Selected Element Color">COLOR</button>
+        <button id="btn-delete-selected" class="ctrl-btn danger-btn hidden" type="button" title="Delete Selected Element (Del / Backspace)">DELETE</button>
       </div>
 
       <div class="key-hints">

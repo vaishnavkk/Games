@@ -36,6 +36,14 @@ Every level definition in [`levels.js`](levels.js) includes a `solution` array s
 - **50 / 50 levels** start unsolved with zero grid-cell overlaps.
 - **50 / 50 levels** satisfy 100% of their receivers with zero ray-cap overflows (`MAX_BOUNCES = 24`, `MAX_SEGMENTS = 128`) and zero spare/unused pieces.
 
+## Sandbox Level Editor & URL Sharing
+
+Click **`SANDBOX`** in the top bar to switch to the live optical level editor:
+
+- **World &amp; Optics Tools:** Place **Emitters** (`White / R / G / B`), **Receivers** (`R / G / B / Y / C / M / White`), **Wall** blocks, and interactive **Mirrors**, **Prisms**, **Beam Splitters**, and **RGB Filters**, or use **Eraser** / **Clear** (`Delete` / `Backspace` removes selected pieces).
+- **Test-Play Verification (`TEST` / `EDIT`):** Toggle **`TEST`** to lock emitters, walls, and receivers while dragging/rotating player optics to verify the `400ms` receiver convergence timer.
+- **Shareable Custom URLs ([`sandbox.js`](sandbox.js)):** Clicking **`SHARE LINK`** serializes the bench into a compact URL-safe Base64 `?custom=<encoded>` query parameter and copies it to the clipboard. Opening `prism/?custom=<encoded>` auto-loads the shared puzzle with a `CUSTOM PUZZLE` badge and `RETURN TO CAMPAIGN` button; invalid links fall back safely to Level 1 with a toast alert.
+
 ## Under the Hood
 
 - **2D Ray-Segment &amp; Ray-Circle Intersection ([`optics.js`](optics.js)):** Every frame, emitters spawn directional rays traced iteratively against level boundaries, circular receivers, walls, mirrors, splitters, filters, and prisms (`traceOptics`). Newly spawned outgoing rays are offset by `EPS = 1e-4` along their exit vector to prevent self-intersection.
@@ -51,4 +59,5 @@ Every level definition in [`levels.js`](levels.js) includes a `solution` array s
 - [`levels.js`](levels.js) — 50 mathematically verified optical puzzles across 5 progressive tiers (`TIERS`, `LEVELS`)
 - [`renderer.js`](renderer.js) — DPR-scaled 60fps Canvas rendering &amp; `ANGLES [A]` telemetry
 - [`audio.js`](audio.js) — Procedural Web Audio crystal synthesizer
-- [`main.js`](main.js) — Pointer/keyboard interaction, Level Select modal, `400ms` lock timer, and `prism:solved` persistence
+- [`sandbox.js`](sandbox.js) — Compact URL-safe Base64 `?custom=` puzzle serializer &amp; strict validator
+- [`main.js`](main.js) — Pointer/keyboard interaction, Level Select modal, Sandbox editor, `400ms` lock timer, and `prism:solved` persistence
