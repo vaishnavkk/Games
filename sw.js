@@ -1,4 +1,4 @@
-const CACHE_NAME = 'games-hub-v1';
+const CACHE_NAME = 'games-hub-v2';
 
 const PRECACHE_URLS = [
   './',
@@ -7,6 +7,14 @@ const PRECACHE_URLS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
+  './crucible/',
+  './crucible/index.html',
+  './crucible/style.css',
+  './crucible/main.js',
+  './crucible/sim.js',
+  './crucible/levels.js',
+  './crucible/renderer.js',
+  './crucible/audio.js',
   './prism/',
   './prism/index.html',
   './prism/style.css',

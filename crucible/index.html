@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#14161b">
+  <title>CRUCIBLE — Cellular Automata Puzzle Lab</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314161b'/%3E%3Crect x='6' y='6' width='20' height='20' fill='none' stroke='%23e8e6df' stroke-width='1.5' stroke-opacity='0.35'/%3E%3Crect x='9' y='17' width='14' height='6' fill='%23d6b88d'/%3E%3Crect x='13' y='10' width='6' height='5' fill='%237dc4a0'/%3E%3C/svg%3E">
+  <link rel="manifest" href="../manifest.json">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="bar-left">
+        <a href="../" class="hub-link" title="Back to Games Index">GAMES</a>
+        <span class="divider">/</span>
+        <span class="brand-name">CRUCIBLE</span>
+      </div>
+
+      <div class="bar-center">
+        <button type="button" id="prev-level-btn" class="icon-btn" title="Previous Level" aria-label="Previous Level">‹</button>
+        <button type="button" id="level-trigger" class="trigger-btn" title="Select Level">LVL 01 / 15</button>
+        <button type="button" id="next-level-btn" class="icon-btn" title="Next Level" aria-label="Next Level">›</button>
+        <button type="button" id="sandbox-btn" class="mode-btn" aria-pressed="false">SANDBOX</button>
+      </div>
+
+      <div class="bar-right">
+        <button type="button" id="pause-btn" class="ctrl-btn" aria-pressed="false" title="Space">PAUSE</button>
+        <button type="button" id="reset-btn" class="ctrl-btn" title="R">RESET</button>
+        <button type="button" id="mute-btn" class="ctrl-btn" aria-pressed="false" title="M">SOUND</button>
+      </div>
+    </header>
+
+    <section class="info-strip" aria-label="Level details and sensor gauges">
+      <div class="info-text">
+        <strong id="level-title">01 · FUNNEL BENCH</strong>
+        <span id="level-hint">Pour Desert Sand into the upper chute so gravity routes it down into the collector.</span>
+      </div>
+      <div id="sensor-strip" class="sensor-strip" aria-live="polite"></div>
+    </section>
+
+    <main id="stage-wrap" class="stage-wrap">
+      <canvas id="sim-canvas" aria-label="Crucible cellular automata simulation grid"></canvas>
+
+      <div id="clear-banner" class="clear-banner" hidden>
+        <div class="clear-card">
+          <div class="clear-tag">CALIBRATION COMPLETE</div>
+          <h2>SENSORS LOCKED</h2>
+          <p>Chamber equilibrium stabilized across all target gauges.</p>
+          <div class="clear-actions">
+            <button type="button" id="replay-clear-btn" class="ctrl-btn">REPLAY</button>
+            <button type="button" id="next-clear-btn" class="primary-btn">NEXT CHAMBER</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer class="bottom-dock">
+      <div id="element-palette" class="element-palette" role="toolbar" aria-label="Elements"></div>
+      <div id="sandbox-controls" class="sandbox-controls" hidden>
+        <div class="size-group" role="group" aria-label="Brush size">
+          <button type="button" class="size-btn" data-size="S">S</button>
+          <button type="button" class="size-btn is-active" data-size="M">M</button>
+          <button type="button" class="size-btn" data-size="L">L</button>
+        </div>
+        <button type="button" id="clear-grid-btn" class="ctrl-btn">CLEAR</button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="level-modal" class="modal-backdrop" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">CHAMBER INDEX</h2>
+        <button type="button" id="close-modal-btn" class="icon-btn" aria-label="Close">×</button>
+      </div>
+      <div id="level-grid" class="level-grid"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

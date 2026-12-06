@@ -1,6 +1,6 @@
 # Games — Browser Arcade
 
-**Seven handcrafted, zero-install browser games built with pure HTML5 Canvas2D, WebGL, ES Modules, and procedural Web Audio.**
+**Eight handcrafted, zero-install browser games built with pure HTML5 Canvas2D, WebGL, ES Modules, and procedural Web Audio.**
 
 Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, **installable offline-capable Progressive Web App (PWA)**, mobile-friendly, and zero ads or tracking. When supported by your browser, use the subtle **`INSTALL`** button in the header to add the arcade to your device for offline play.
 
@@ -15,9 +15,11 @@ Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnav
 | Pulse Dodge | Arcade Arena Dodge | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/pulse-dodge/) | [pulse-dodge/](pulse-dodge/) |
 | Aegis Vector | Radar Intercept Sim | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/aegis-vector/) | [aegis-vector/](aegis-vector/) |
 | PRISM | Optical Laser Puzzle | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/prism/) | [prism/](prism/) |
+| CRUCIBLE | Falling-Sand Puzzle Lab | ES Modules / Uint8Array | v0.1 | [Play](https://vaishnavkk.github.io/Games/crucible/) | [crucible/](crucible/) |
 
 ## Highlights
 
+- **CRUCIBLE** — Tactile 2D falling-sand cellular automata puzzle lab built on flat `Uint8Array` grids (`200×150`), direct 32-bit `ImageData` rendering, 15 verified finite-budget puzzles, and a full freeform Sandbox mode.
 - **PRISM** — 2D raytraced laser &amp; glass prism puzzle bench with additive RGB bitmask mixing, normal/angle telemetry (`[A]`), and procedural crystal chimes across 50 verified levels.
 
 - **GeoTrivia: Earth Explorer** — Spin a real-time 3D globe with 195 sovereign nations, flag/capital clues, and coordinate inspection.
@@ -47,6 +49,7 @@ Games/
 ├── pulse-dodge/
 ├── aegis-vector/
 ├── prism/
+├── crucible/
 ├── docs/
 ├── icons/
 ├── index.html
