@@ -60,11 +60,15 @@ const state = {
   sandboxSizeKey: 'M',
   solvedSet: loadSolved(),
   sensorLocked: [],
+  sensorPulseUntil: [],
+  sensorInitialWrong: [],
   sensorMetrics: [],
   pointerDown: false,
   activePointerId: null,
   lastCell: null,
   hoverCell: null,
+  hoverBlocked: false,
+  pourTickCounter: 0,
   boardTransform: null,
   cssWidth: 600,
   cssHeight: 450,
@@ -117,6 +121,8 @@ function loadLevel(index) {
   state.holdTicks = 0;
   state.paused = false;
   state.sensorLocked = lvl.sensors.map(() => false);
+  state.sensorPulseUntil = lvl.sensors.map(() => 0);
+  state.sensorInitialWrong = lvl.sensors.map((s) => inspectSensorWrong(s).wrongCount);
 
   const firstKey = Object.keys(state.budgets)[0] || 'sand';
   state.activeTool = KEY_TO_ELEM[firstKey] ?? ELEM.SAND;
@@ -140,6 +146,8 @@ function enterSandbox() {
   state.paused = false;
   state.budgets = null;
   state.sensorLocked = [];
+  state.sensorPulseUntil = [];
+  state.sensorInitialWrong = [];
   state.sensorMetrics = [];
   state.activeTool = ELEM.SAND;
   state.brushRadius = BRUSH_SIZES[state.sandboxSizeKey];
@@ -189,21 +197,73 @@ function updatePauseUI() {
   pauseBtn.setAttribute('aria-pressed', String(state.paused));
 }
 
+function inspectSensorWrong(sensor) {
+  const x0 = Math.max(0, Math.floor(sensor.x));
+  const y0 = Math.max(0, Math.floor(sensor.y));
+  const x1 = Math.min(sim.w, Math.floor(sensor.x + sensor.w));
+  const y1 = Math.min(sim.h, Math.floor(sensor.y + sensor.h));
+
+  let available = 0;
+  let wrongCount = 0;
+  const wrongCounts = new Map();
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const t = sim.type[sim.idx(x, y)];
+      if (t === ELEM.WALL) continue;
+      available++;
+      if (t === ELEM.EMPTY || t === sensor.targetType) continue;
+      // Steam inside non-steam sensors is transient mist; count solid/liquid/fire contaminants
+      if (t === ELEM.STEAM) continue;
+      wrongCount++;
+      wrongCounts.set(t, (wrongCounts.get(t) || 0) + 1);
+    }
+  }
+  let dominantElem = null;
+  let maxC = 0;
+  for (const [el, c] of wrongCounts.entries()) {
+    if (c > maxC) {
+      maxC = c;
+      dominantElem = el;
+    }
+  }
+  return { available, wrongCount, dominantElem };
+}
+
 function updateSensorMetrics() {
   if (state.mode !== 'puzzle') {
     state.sensorMetrics = [];
     return;
   }
   const lvl = getCurrentLevel();
+  const now = performance.now();
   state.sensorMetrics = lvl.sensors.map((sensor, idx) => {
     const m = sim.measureSensor(sensor);
     if (m.satisfied && !state.sensorLocked[idx]) {
       state.sensorLocked[idx] = true;
+      state.sensorPulseUntil[idx] = now + 480;
       sfxSensorLock(idx);
     } else if (!m.satisfied) {
       state.sensorLocked[idx] = false;
     }
-    return { sensor, metric: m, ratio: m.ratio, satisfied: m.satisfied };
+
+    const wrongInfo = inspectSensorWrong(sensor);
+    const baseline = state.sensorInitialWrong[idx] || 0;
+    const extraWrong = wrongInfo.wrongCount - baseline;
+    const hasContaminant =
+      !m.satisfied && extraWrong > Math.max(8, wrongInfo.available * 0.06) && wrongInfo.dominantElem !== null;
+    const contaminantName = hasContaminant ? (ELEM_META[wrongInfo.dominantElem]?.name || 'MIX') : '';
+    const pulseRem = Math.max(0, (state.sensorPulseUntil[idx] || 0) - now);
+    const lockPulse = pulseRem > 0 ? pulseRem / 480 : 0;
+
+    return {
+      sensor,
+      metric: m,
+      ratio: m.ratio,
+      satisfied: m.satisfied,
+      hasContaminant,
+      contaminantName,
+      lockPulse
+    };
   });
 }
 
@@ -214,11 +274,16 @@ function renderSensorStrip() {
   }
 
   sensorStripEl.innerHTML = state.sensorMetrics
-    .map(({ sensor, metric }) => {
+    .map(({ sensor, metric, hasContaminant, contaminantName }) => {
       const meta = ELEM_META[sensor.targetType];
       const pct = Math.min(100, Math.round(metric.ratio * 100));
-      const cls = metric.satisfied ? 'sensor-chip is-locked' : 'sensor-chip';
-      return `<span class="${cls}"><i class="swatch" style="background:${meta.color}"></i>${meta.name} <b class="num">${pct}%</b></span>`;
+      const cls = metric.satisfied
+        ? 'sensor-chip is-locked'
+        : hasContaminant
+        ? 'sensor-chip is-warning'
+        : 'sensor-chip';
+      const warnSuffix = hasContaminant ? ` · !${contaminantName}` : '';
+      return `<span class="${cls}"><i class="swatch" style="background:${meta.color}"></i>${meta.name} <b class="num">${pct}%${warnSuffix}</b></span>`;
     })
     .join('');
 }
@@ -227,9 +292,13 @@ function updateSensorStripValues() {
   if (state.mode !== 'puzzle') return;
   const nums = sensorStripEl.querySelectorAll('.num');
   const chips = sensorStripEl.querySelectorAll('.sensor-chip');
-  state.sensorMetrics.forEach(({ metric }, idx) => {
-    if (nums[idx]) nums[idx].textContent = `${Math.min(100, Math.round(metric.ratio * 100))}%`;
-    if (chips[idx]) chips[idx].classList.toggle('is-locked', metric.satisfied);
+  state.sensorMetrics.forEach(({ metric, hasContaminant, contaminantName }, idx) => {
+    const warnSuffix = hasContaminant ? ` · !${contaminantName}` : '';
+    if (nums[idx]) nums[idx].textContent = `${Math.min(100, Math.round(metric.ratio * 100))}%${warnSuffix}`;
+    if (chips[idx]) {
+      chips[idx].classList.toggle('is-locked', metric.satisfied);
+      chips[idx].classList.toggle('is-warning', !metric.satisfied && Boolean(hasContaminant));
+    }
   });
 }
 
@@ -295,12 +364,23 @@ function getActiveBudgetKey() {
   return meta ? meta.key : null;
 }
 
+function isCellBlocked(cell) {
+  if (!cell) return true;
+  const gx = Math.round(cell.x);
+  const gy = Math.round(cell.y);
+  if (!sim.inBounds(gx, gy)) return true;
+  if (state.activeTool === ELEM.EMPTY) return false;
+  const cur = sim.type[sim.idx(gx, gy)];
+  return cur === ELEM.WALL || cur === ELEM.CRACKED || cur === ELEM.WOOD;
+}
+
 function applyPaint(prevCell, cell) {
+  if (isCellBlocked(cell)) return;
   const budgetObj = state.mode === 'puzzle' ? state.budgets : null;
   const budgetKey = getActiveBudgetKey();
   if (budgetObj && budgetKey && (budgetObj[budgetKey] || 0) <= 0) return;
 
-  if (prevCell) {
+  if (prevCell && !isCellBlocked(prevCell)) {
     sim.paintLine(
       prevCell.x,
       prevCell.y,
@@ -398,9 +478,11 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   state.pointerDown = true;
   state.activePointerId = e.pointerId;
+  state.pourTickCounter = 0;
   const cell = eventToGridCell(e);
   state.hoverCell = cell;
-  if (cell) {
+  state.hoverBlocked = isCellBlocked(cell);
+  if (cell && !state.hoverBlocked) {
     applyPaint(null, cell);
     state.lastCell = cell;
   }
@@ -409,8 +491,9 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   const cell = eventToGridCell(e);
   state.hoverCell = cell;
+  state.hoverBlocked = isCellBlocked(cell);
   if (!state.pointerDown || e.pointerId !== state.activePointerId) return;
-  if (cell) {
+  if (cell && !state.hoverBlocked) {
     applyPaint(state.lastCell, cell);
     state.lastCell = cell;
   } else {
@@ -431,7 +514,10 @@ function releasePointer(e) {
 canvas.addEventListener('pointerup', releasePointer);
 canvas.addEventListener('pointercancel', releasePointer);
 canvas.addEventListener('pointerleave', () => {
-  if (!state.pointerDown) state.hoverCell = null;
+  if (!state.pointerDown) {
+    state.hoverCell = null;
+    state.hoverBlocked = false;
+  }
 });
 
 // UI Buttons
@@ -550,6 +636,15 @@ function frame(now) {
   if (!state.paused) {
     accumulatorMs += clampedDt;
     while (accumulatorMs >= STEP_MS) {
+      // Smooth continuous pour tied strictly to fixed 60Hz simulation ticks while pointer held
+      if (state.pointerDown && state.hoverCell) {
+        state.hoverBlocked = isCellBlocked(state.hoverCell);
+        if (!state.hoverBlocked && (state.pourTickCounter % 2) === 0) {
+          applyPaint(null, state.hoverCell);
+        }
+        state.pourTickCounter++;
+      }
+
       sim.step();
       accumulatorMs -= STEP_MS;
 
@@ -572,6 +667,7 @@ function frame(now) {
     dpr: state.dpr,
     sensorMetrics: state.sensorMetrics,
     hoverCell: state.hoverCell,
+    hoverBlocked: state.hoverBlocked,
     brushRadius: state.brushRadius,
     activeTool: state.activeTool,
     paused: state.paused

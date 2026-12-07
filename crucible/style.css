@@ -210,6 +210,15 @@ button:disabled {
   color: var(--sage);
 }
 
+.sensor-chip.is-warning {
+  border-color: rgba(223, 176, 116, 0.55);
+  color: var(--amber);
+}
+
+.sensor-chip.is-warning .num {
+  color: var(--amber);
+}
+
 .swatch {
   width: 9px;
   height: 9px;

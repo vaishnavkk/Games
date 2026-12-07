@@ -217,7 +217,17 @@ export class CrucibleRenderer {
   }
 
   render(ctx, sim, state) {
-    const { cssWidth, cssHeight, dpr, sensorMetrics, hoverCell, brushRadius, activeTool, paused } = state;
+    const {
+      cssWidth,
+      cssHeight,
+      dpr,
+      sensorMetrics,
+      hoverCell,
+      hoverBlocked,
+      brushRadius,
+      activeTool,
+      paused
+    } = state;
     const tf = this.getBoardTransform(cssWidth, cssHeight);
     if (sim.tick <= 1) this.sensorDisplayRatio.clear();
     if (!paused) this.timePhase += 0.06;
@@ -463,7 +473,7 @@ export class CrucibleRenderer {
       ctx.font = `600 ${fontSize}px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
 
       for (const sm of sensorMetrics) {
-        const { sensor, ratio, satisfied } = sm;
+        const { sensor, ratio, satisfied, hasContaminant, contaminantName, lockPulse } = sm;
         const targetRatio = Math.max(0, Math.min(1, ratio || 0));
         const prevDisp = this.sensorDisplayRatio.get(sensor.id) ?? targetRatio;
         const smoothRatio = prevDisp + (targetRatio - prevDisp) * 0.22;
@@ -474,12 +484,30 @@ export class CrucibleRenderer {
         const sw = sensor.w * tf.scale;
         const sh = sensor.h * tf.scale;
         const elMeta = ELEM_META[sensor.targetType] || ELEM_META[ELEM.WATER];
-        const accent = satisfied ? '#7dc4a0' : elMeta.color;
+        const warn = !satisfied && Boolean(hasContaminant);
+        const accent = satisfied ? '#7dc4a0' : warn ? '#dfb074' : elMeta.color;
 
         ctx.save();
 
+        // Subtle one-shot confirmation pulse when locking at 100%
+        if (lockPulse && lockPulse > 0) {
+          const p = 1 - lockPulse;
+          const exp = p * 7;
+          ctx.save();
+          ctx.strokeStyle = '#7dc4a0';
+          ctx.globalAlpha = lockPulse * 0.65;
+          ctx.lineWidth = 1.5;
+          this.roundRect(ctx, sx - exp, sy - exp, sw + exp * 2, sh + exp * 2, 4 + exp * 0.4);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         // Chamber frame & smooth vertical fill sheen inside sensor region
-        ctx.fillStyle = satisfied ? 'rgba(125, 196, 160, 0.08)' : 'rgba(235, 232, 224, 0.025)';
+        ctx.fillStyle = satisfied
+          ? 'rgba(125, 196, 160, 0.08)'
+          : warn
+          ? 'rgba(223, 176, 116, 0.07)'
+          : 'rgba(235, 232, 224, 0.025)';
         this.roundRect(ctx, sx, sy, sw, sh, 4);
         ctx.fill();
 
@@ -494,7 +522,7 @@ export class CrucibleRenderer {
         }
 
         ctx.strokeStyle = accent;
-        ctx.globalAlpha = satisfied ? 0.92 : 0.58;
+        ctx.globalAlpha = satisfied ? 0.92 : warn ? 0.85 : 0.58;
         ctx.lineWidth = satisfied ? 1.5 : 1.1;
         if (!satisfied) ctx.setLineDash([4, 3]);
         this.roundRect(ctx, sx, sy, sw, sh, 4);
@@ -503,7 +531,7 @@ export class CrucibleRenderer {
 
         // Readout badge + mini ring gauge + progress bar
         const pct = Math.min(100, Math.round(targetRatio * 100));
-        const labelText = `${elMeta.name} ${pct}%`;
+        const labelText = warn && contaminantName ? `${elMeta.name} ${pct}% · !${contaminantName}` : `${elMeta.name} ${pct}%`;
         const lx = sx + sw * 0.5;
         const ly = sy + sh * 0.5;
         const ringR = Math.max(4, tf.scale * 1.15);
@@ -520,7 +548,11 @@ export class CrucibleRenderer {
         ctx.fill();
 
         ctx.globalAlpha = 0.45;
-        ctx.strokeStyle = satisfied ? 'rgba(125, 196, 160, 0.55)' : 'rgba(235, 232, 224, 0.16)';
+        ctx.strokeStyle = satisfied
+          ? 'rgba(125, 196, 160, 0.55)'
+          : warn
+          ? 'rgba(223, 176, 116, 0.65)'
+          : 'rgba(235, 232, 224, 0.16)';
         ctx.lineWidth = 1;
         this.roundRect(ctx, bx, by, badgeW, badgeH, 3);
         ctx.stroke();
@@ -547,7 +579,7 @@ export class CrucibleRenderer {
 
         // Crisp monospace percentage text
         ctx.globalAlpha = 0.96;
-        ctx.fillStyle = satisfied ? '#7dc4a0' : '#e8e6df';
+        ctx.fillStyle = satisfied ? '#7dc4a0' : warn ? '#dfb074' : '#e8e6df';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(labelText, rcx + ringR + padX * 0.55, ly - 0.5);
@@ -575,19 +607,36 @@ export class CrucibleRenderer {
       }
     }
 
-    // 6. Subtle vector brush preview ring
+    // 6. Crisp circular brush cursor preview ring
     if (hoverCell) {
       const bx = tf.offsetX + hoverCell.x * tf.scale;
       const by = tf.offsetY + hoverCell.y * tf.scale;
       const br = Math.max(4, (brushRadius + 0.5) * tf.scale);
       const toolMeta = ELEM_META[activeTool] || ELEM_META[ELEM.SAND];
+      const cursorColor = hoverBlocked ? '#dfb074' : activeTool === ELEM.EMPTY ? '#d96b6b' : toolMeta.color;
+
       ctx.save();
-      ctx.strokeStyle = activeTool === ELEM.EMPTY ? '#d96b6b' : toolMeta.color;
-      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = cursorColor;
+      ctx.globalAlpha = hoverBlocked ? 0.06 : 0.09;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = cursorColor;
+      ctx.globalAlpha = hoverBlocked ? 0.55 : 0.8;
       ctx.lineWidth = 1.25;
+      if (hoverBlocked) ctx.setLineDash([3, 3]);
       ctx.beginPath();
       ctx.arc(bx, by, br, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Tiny crisp center pip
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = cursorColor;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
