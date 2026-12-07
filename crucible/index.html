@@ -13,44 +13,61 @@
   <div class="app-shell">
     <header class="top-bar">
       <div class="bar-left">
-        <a href="../" class="hub-link" title="Back to Games Index">GAMES</a>
-        <span class="divider">/</span>
+        <a href="../" class="hub-link" title="Back to Games Index" aria-label="Back to Games Index">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6"></path>
+          </svg>
+          <span class="hub-label">GAMES</span>
+        </a>
+        <span class="divider" aria-hidden="true">/</span>
         <span class="brand-name">CRUCIBLE</span>
       </div>
 
       <div class="bar-center">
-        <button type="button" id="prev-level-btn" class="icon-btn" title="Previous Level" aria-label="Previous Level">‹</button>
-        <button type="button" id="level-trigger" class="trigger-btn" title="Select Level">LVL 01 / 15</button>
-        <button type="button" id="next-level-btn" class="icon-btn" title="Next Level" aria-label="Next Level">›</button>
+        <button type="button" id="prev-level-btn" class="icon-btn" title="Previous Chamber" aria-label="Previous Chamber">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 18l-6-6 6-6"></path>
+          </svg>
+        </button>
+        <button type="button" id="level-trigger" class="trigger-btn" title="Select Chamber">LVL 01 / 15</button>
+        <button type="button" id="next-level-btn" class="icon-btn" title="Next Chamber" aria-label="Next Chamber">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18l6-6-6-6"></path>
+          </svg>
+        </button>
         <button type="button" id="sandbox-btn" class="mode-btn" aria-pressed="false">SANDBOX</button>
       </div>
 
       <div class="bar-right">
-        <button type="button" id="pause-btn" class="ctrl-btn" aria-pressed="false" title="Space">PAUSE</button>
-        <button type="button" id="reset-btn" class="ctrl-btn" title="R">RESET</button>
-        <button type="button" id="mute-btn" class="ctrl-btn" aria-pressed="false" title="M">SOUND</button>
+        <button type="button" id="pause-btn" class="ctrl-btn" aria-pressed="false" title="Pause / Resume (Space)">PAUSE</button>
+        <button type="button" id="reset-btn" class="ctrl-btn" title="Reset Chamber (R)">RESET</button>
+        <button type="button" id="mute-btn" class="ctrl-btn" aria-pressed="false" title="Toggle Sound (M)">SOUND</button>
       </div>
     </header>
 
-    <section class="info-strip" aria-label="Level details and sensor gauges">
-      <div class="info-text">
-        <strong id="level-title">01 · FUNNEL BENCH</strong>
-        <span id="level-hint">Pour Desert Sand into the upper chute so gravity routes it down into the collector.</span>
+    <main class="workspace">
+      <div class="chamber-meta" aria-label="Chamber details and sensor readouts">
+        <div class="info-text">
+          <strong id="level-title">01 · FUNNEL BENCH</strong>
+          <span id="level-hint">Pour Desert Sand into the upper chute so gravity routes it smoothly down into the collector.</span>
+        </div>
+        <div id="sensor-strip" class="sensor-strip" aria-live="polite"></div>
       </div>
-      <div id="sensor-strip" class="sensor-strip" aria-live="polite"></div>
-    </section>
 
-    <main id="stage-wrap" class="stage-wrap">
-      <canvas id="sim-canvas" aria-label="Crucible cellular automata simulation grid"></canvas>
+      <div class="chamber-tray">
+        <div id="stage-wrap" class="stage-wrap">
+          <canvas id="sim-canvas" aria-label="Crucible cellular automata simulation grid"></canvas>
 
-      <div id="clear-banner" class="clear-banner" hidden>
-        <div class="clear-card">
-          <div class="clear-tag">CALIBRATION COMPLETE</div>
-          <h2>SENSORS LOCKED</h2>
-          <p>Chamber equilibrium stabilized across all target gauges.</p>
-          <div class="clear-actions">
-            <button type="button" id="replay-clear-btn" class="ctrl-btn">REPLAY</button>
-            <button type="button" id="next-clear-btn" class="primary-btn">NEXT CHAMBER</button>
+          <div id="clear-banner" class="clear-banner" hidden>
+            <div class="clear-card">
+              <div class="clear-tag">CALIBRATION COMPLETE</div>
+              <h2>SENSORS LOCKED</h2>
+              <p>Chamber equilibrium stabilized across all target gauges.</p>
+              <div class="clear-actions">
+                <button type="button" id="replay-clear-btn" class="ctrl-btn">REPLAY</button>
+                <button type="button" id="next-clear-btn" class="primary-btn">NEXT CHAMBER</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
