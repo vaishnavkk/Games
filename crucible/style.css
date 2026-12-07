@@ -235,8 +235,6 @@ button:disabled {
   display: block;
   touch-action: none;
   cursor: crosshair;
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
 }
 
 /* Clear Overlay */
