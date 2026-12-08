@@ -39,15 +39,46 @@ export function mulberry32(seed) {
 }
 
 /**
- * Derive a deterministic 32-bit seed for a calendar date string (YYYY-MM-DD).
- * @param {string|Date} yyyyMmDd
+ * Format a Date as a local calendar date string (`YYYY-MM-DD`) using local
+ * `getFullYear()`, `getMonth() + 1`, and `getDate()` (never UTC `toISOString()`).
+ * Defaults to the current local date when `date` is omitted.
+ * @param {Date} [date=new Date()]
+ * @returns {string}
+ */
+export function formatLocalDate(date = new Date()) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) {
+    throw new TypeError('formatLocalDate: expected a valid Date');
+  }
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Normalize an explicit `YYYY-MM-DD` string, `Date` instance, or omitted value
+ * into a local `YYYY-MM-DD` calendar string.
+ * @param {string|Date} [dateInput]
+ * @returns {string}
+ */
+export function normalizeDailyDate(dateInput) {
+  if (dateInput instanceof Date) {
+    return formatLocalDate(dateInput);
+  }
+  const trimmed = dateInput === undefined || dateInput === null ? '' : String(dateInput).trim();
+  return trimmed || formatLocalDate();
+}
+
+/**
+ * Derive a deterministic 32-bit seed for a calendar date (`YYYY-MM-DD`).
+ * When `yyyyMmDd` is a `Date` object or omitted/empty, uses the caller's LOCAL
+ * calendar date (`formatLocalDate`) rather than UTC (`toISOString()`).
+ * Explicit `YYYY-MM-DD` strings are hashed directly after trimming.
+ * @param {string|Date} [yyyyMmDd]
  * @returns {number}
  */
 export function dailySeedForDate(yyyyMmDd) {
-  const normalized =
-    yyyyMmDd instanceof Date
-      ? yyyyMmDd.toISOString().slice(0, 10)
-      : String(yyyyMmDd ?? '').trim();
+  const normalized = normalizeDailyDate(yyyyMmDd);
   return hashSeed(`algorithm-arena:daily:${normalized}`);
 }
 

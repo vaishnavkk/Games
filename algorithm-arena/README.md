@@ -1,60 +1,40 @@
 # Algorithm Arena
 
-An interactive static browser puzzle game where you solve classic graph-algorithm challenges by hand, earn up to 3 stars per level, and watch **Beat the Machine** step-by-step algorithm replays to see why the optimal reference solver makes each move.
+> **Play Live:** [https://vaishnavkk.github.io/Games/algorithm-arena/](https://vaishnavkk.github.io/Games/algorithm-arena/)
 
-## How to Play
+An interactive static browser puzzle game where you solve classic graph-algorithm challenges by hand across 20 campaign levels (4 worlds × 5 levels), earn up to 3 stars (`ratio === 1.0` for 3★, `>= 0.90` for 2★, valid suboptimal for 1★), and watch **Beat the Machine** step-by-step replays (`Prev / Play / Next / Reset`, `0.5x–2x`) to see how the optimal reference solver makes every move.
 
-1. Pick one of the **4 Algorithm Worlds** (5 levels each, 20 campaign levels total), launch the **Daily Challenge**, or load any **Custom Seed** (`type`, `seed`, `difficulty` 1–5).
-2. Solve the graph directly on the SVG board (`800×520`) or side control panel.
-3. Use up to **3 free Hints** per puzzle when stuck, or **Reset** to clear your moves.
-4. Click **Submit Solution** to score your answer:
-   - **3 Stars**: Optimal solution (`ratio === 1.0`)
-   - **2 Stars**: Near-optimal valid solution (`ratio >= 0.90`)
-   - **1 Star**: Valid sub-optimal solution (`ratio < 0.90`)
-   - **0 Stars**: Invalid move or constraint violation (with exact reason shown)
-5. Click **Beat the Machine** (or use **Prev / Play / Next / Reset** and speed `0.5x–2x`) to step through the reference algorithm with smooth SVG highlights, frontier/queue badges, and per-step explanations.
+## Screenshots
 
-Progress (`stars` and `bestCost`) is saved locally in `localStorage` under `algo-arena:progress`.
+| Shortest Path (Dijkstra's Algorithm) | Minimum Spanning Tree (Cycle Rejection) |
+| --- | --- |
+| ![Shortest Path — 3-Star Optimal Solution](./logs/desktop-shortest-path-optimal.png) | ![MST — Kruskal Cycle Rejection Shake](./logs/desktop-mst-cycle-reject.png) |
 
-## The 4 Algorithm Worlds
+| Maximum Flow (Edmonds-Karp) | Beat the Machine (Step-by-Step Replay) |
+| --- | --- |
+| ![Max Flow — 3-Star Optimal Balanced Flow](./logs/desktop-max-flow-optimal.png) | ![Beat the Machine — Step-by-Step Replay](./logs/desktop-replay.png) |
 
-| World | Title | Algorithm | Goal & Controls |
-| --- | --- | --- | --- |
-| 1 | **Pathfinder's Ridge** | Dijkstra's Algorithm | Click connected nodes from **Start** to **Target** to build the minimum-weight simple path (click the last or previous node, or **Step Back**, to undo). |
-| 2 | **Spanning Archipelago** | Kruskal's Algorithm | Click edges to connect every node at minimum total cable weight without forming a cycle (cycle-forming edges shake via `.is-shaking` and are rejected). |
-| 3 | **Dependency Citadel** | Kahn's Algorithm | Order all tasks via drag-and-drop, tap-to-swap, or **↑ / ↓** controls so every prerequisite runs before its dependents. |
-| 4 | **Conduit Basin** | Edmonds-Karp Max Flow | Adjust pipe flows (`-` / `+` or numeric input) from **Source** to **Sink** to maximize net flow while obeying pipe capacities and intermediate node flow conservation. |
+## Algorithms & Daily Challenge
 
-## Daily Challenge
+- **Dijkstra's Algorithm** (*World 1 — Pathfinder's Ridge*): Walk connected nodes from **Start** to **Target** to build the minimum-weight simple path.
+- **Kruskal's Algorithm** (*World 2 — Spanning Archipelago*): Select edges to connect all nodes at minimum total weight while cycle-forming picks shake and are rejected in real time.
+- **Kahn's Algorithm** (*World 3 — Dependency Citadel*): Order dependent tasks with an **alphabetical priority-inversion optimality metric** (`cost = N + inversions` against the canonical alphabetical tie-break `optOrder`, so valid schedules with tie-break inversions score strictly `< 3` stars).
+- **Edmonds-Karp Max Flow** (*World 4 — Conduit Basin*): Tune pipe flows from **Source** to **Sink** to maximize net flow while respecting pipe capacities and intermediate node flow conservation.
+- **Local-Date Daily Challenge & Custom Seeds**: Generates a deterministic daily puzzle keyed to the player's local calendar date (`YYYY-MM-DD`), alongside custom `?type=&seed=&difficulty=` URLs and explicit `?puzzle=<json>` scenarios, with up to 3 hints per level and local progress saved under `algo-arena:progress`.
 
-Click **Daily Challenge** in the header to generate the deterministic puzzle for today's UTC date (`YYYY-MM-DD`). Everyone playing on the same date receives the exact same puzzle type, difficulty, graph layout, and optimal target.
+## How It Works
 
-## Running Locally & Verification
+Algorithm Arena strictly separates a zero-DOM pure ES-module core (`engine/` — `rng.js`, `generators.js`, `solvers.js`, `validators.js`, `rules.js`, and `index.js` implementing Mulberry32 seeded generation, reference solvers, move rules, hints, and star scoring) from a thin interactive SVG presentation layer (`index.html`, `ui/svgBoard.js`, `ui/app.js`, `ui/replay.js`, and 60fps matte-studio `styles/theme.css` / `styles/base.css`). The engine is verified by `node --test` (`tests/engine.test.mjs`, 15/15 passing across 880 seeded puzzles, brute-force small-graph and `2^(n-2)` min-cut checks, topological inversion scoring, and local-date determinism), while the live UI is verified end-to-end by Playwright (`scripts/verify.mjs`) across independent hardcoded `?puzzle=` fixtures, 16 desktop (`1280×800`) and mobile (`390×844`) seeded runs, `requestAnimationFrame` 60Hz frame-timing checks, and hub + stale service-worker cache-eviction regression checks.
 
-From `algorithm-arena/`:
+## Local Run & Verification Logs
 
 ```bash
-# Pure-JS engine test suite (Node >= 20)
-npm test
+cd algorithm-arena && npm test
 ```
 
-Serve the repository root with any static HTTP server (for example `npx serve .` or `python -m http.server`) and open `/algorithm-arena/`.
+Serve the repository root with any static HTTP server (e.g. `npx serve .` or `python -m http.server`) and open `/algorithm-arena/`.
 
-- Engine test log: [logs/tests.txt](./logs/tests.txt) (`12/12` tests passing)
-- Playwright UI verification log: [logs/verify.txt](./logs/verify.txt) (`12` desktop `1280×800` runs + `4` mobile `390×844` runs, `0` console/page errors, `0` horizontal overflow)
-
-### Verifier Screenshots (`logs/`)
-
-**Desktop (`1280×800`)**
-- [Shortest Path — 3-Star Optimal Solution](./logs/desktop-shortest-path-optimal.png)
-- [MST — 3-Star Optimal Solution](./logs/desktop-mst-optimal.png)
-- [MST — Cycle Rejection Shake](./logs/desktop-mst-cycle-reject.png)
-- [Topological Sort — 3-Star Optimal Order](./logs/desktop-topo-sort-optimal.png)
-- [Max Flow — 3-Star Optimal Flow & Conservation](./logs/desktop-max-flow-optimal.png)
-- [Beat the Machine — Step-by-Step Replay](./logs/desktop-replay.png)
-
-**Mobile (`390×844`)**
-- [Mobile Shortest Path — 3-Star Optimal](./logs/mobile-shortest-path-optimal.png)
-- [Mobile MST — 3-Star Optimal](./logs/mobile-mst-optimal.png)
-- [Mobile Topological Sort — 3-Star Optimal](./logs/mobile-topo-sort-optimal.png)
-- [Mobile Max Flow — 3-Star Optimal](./logs/mobile-max-flow-optimal.png)
+- Engine test suite (`15/15` passing): [logs/tests.txt](./logs/tests.txt)
+- Playwright UI & hardcoded puzzle verification: [logs/verify.txt](./logs/verify.txt)
+- `requestAnimationFrame` 60Hz frame timing (`mean 16.67ms`, `0` frames `>33.4ms`): [logs/frames.txt](./logs/frames.txt)
+- Hub & stale service-worker regression log: [logs/regression.txt](./logs/regression.txt)

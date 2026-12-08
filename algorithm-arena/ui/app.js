@@ -70,6 +70,34 @@ function parseSeedParam(raw) {
   return Number.isFinite(num) && String(num) === String(raw).trim() ? num : String(raw).trim();
 }
 
+function parsePuzzleParam(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    return { ok: false, error: 'Puzzle URL parameter is empty.' };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: 'Invalid puzzle JSON in ?puzzle= parameter.' };
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { ok: false, error: 'Puzzle JSON must be an object.' };
+  }
+  if (typeof parsed.type !== 'string' || !Object.prototype.hasOwnProperty.call(TYPE_META, parsed.type)) {
+    return {
+      ok: false,
+      error: 'Puzzle JSON requires a valid "type" (shortest-path, mst, topo-sort, or max-flow).',
+    };
+  }
+  if (!Array.isArray(parsed.nodes) || parsed.nodes.length === 0) {
+    return { ok: false, error: 'Puzzle JSON requires a non-empty "nodes" array.' };
+  }
+  if (!Array.isArray(parsed.edges)) {
+    return { ok: false, error: 'Puzzle JSON requires an "edges" array.' };
+  }
+  return { ok: true, graph: parsed };
+}
+
 function initApp() {
   const worlds = getWorlds();
   let progress = loadProgress();
@@ -187,7 +215,7 @@ function initApp() {
     const g = state.graph;
 
     if (g.type === 'shortest-path') {
-      state.path = [g.start];
+      state.path = g.start ? [g.start] : [];
     } else if (g.type === 'mst') {
       state.selectedEdgeIds = [];
     } else if (g.type === 'topo-sort') {
@@ -252,14 +280,18 @@ function initApp() {
 
     const meta = TYPE_META[graph.type];
     els.puzzleAlgoBadge.textContent = algorithm || meta.label;
-    els.puzzleDiffBadge.textContent = diffLabel || `Difficulty ${graph.difficulty}`;
-    els.puzzleSeedBadge.textContent = `Seed ${graph.seed}`;
+    els.puzzleDiffBadge.textContent =
+      diffLabel || (graph.difficulty != null ? `Difficulty ${graph.difficulty}` : 'Custom Puzzle');
+    els.puzzleSeedBadge.textContent = graph.seed != null ? `Seed ${graph.seed}` : 'Custom JSON';
     els.puzzleTitle.textContent = title;
     els.puzzleObjective.textContent = meta.objective;
     els.liveMetricLabel.textContent = meta.metricLabel;
 
     resetPuzzleInput();
     bindReplayController();
+    if (state.solved && state.solved.valid === false && state.solved.reason) {
+      setFeedback('is-warn', state.solved.reason);
+    }
     renderCampaignBar();
   }
 
@@ -287,7 +319,7 @@ function initApp() {
       title: daily.title,
       algorithm: daily.algorithm,
       dailyDate: daily.date,
-      diffLabel: `Daily • Diff ${daily.difficulty}`,
+      diffLabel: `Daily (Local Date: ${daily.date}) • Diff ${daily.difficulty}`,
     });
   }
 
@@ -302,6 +334,29 @@ function initApp() {
       title: `Custom ${meta.label}`,
       algorithm: meta.label,
       diffLabel: `Diff ${diff}`,
+    });
+  }
+
+  function loadExplicitPuzzle(graph) {
+    const meta = TYPE_META[graph.type];
+    els.customType.value = graph.type;
+    if (graph.seed !== undefined && graph.seed !== null) {
+      els.customSeed.value = String(graph.seed);
+    }
+    if (graph.difficulty !== undefined && graph.difficulty !== null) {
+      const clampedDiff = Math.max(1, Math.min(5, Number(graph.difficulty) || 2));
+      els.customDifficulty.value = String(clampedDiff);
+    }
+    loadGraphSession({
+      mode: 'custom',
+      graph,
+      title: typeof graph.title === 'string' && graph.title.trim() ? graph.title.trim() : `Custom ${meta.label}`,
+      algorithm:
+        typeof graph.algorithm === 'string' && graph.algorithm.trim() ? graph.algorithm.trim() : meta.label,
+      diffLabel:
+        graph.difficulty !== undefined && graph.difficulty !== null
+          ? `Custom • Diff ${graph.difficulty}`
+          : 'Custom Puzzle',
     });
   }
 
@@ -630,6 +685,12 @@ function initApp() {
       els.modePanelTitle.textContent = 'Task Execution Order';
       els.modePanelMeta.textContent = 'Top runs first';
 
+      const cue = document.createElement('p');
+      cue.className = 'aa-empty-hint aa-rule-cue';
+      cue.id = 'topo-priority-cue';
+      cue.textContent = 'Break ties alphabetically (A before B) for 3★ optimal schedule';
+      body.appendChild(cue);
+
       const prereqs = new Map(g.nodes.map((n) => [n.id, []]));
       for (const e of g.edges) {
         prereqs.get(e.to)?.push(getNodeLabel(e.from));
@@ -930,6 +991,7 @@ function initApp() {
 
   // Boot from URL params if provided, otherwise World 1 Level 1
   const params = new URLSearchParams(window.location.search);
+  const qPuzzle = params.get('puzzle');
   const qType = params.get('type');
   const qSeed = params.get('seed');
   const qDiff = params.get('difficulty');
@@ -937,13 +999,26 @@ function initApp() {
   const qWorld = params.get('world');
   const qLevel = params.get('level');
 
-  if (qDaily !== null) {
+  if (qPuzzle !== null) {
+    const parsed = parsePuzzleParam(qPuzzle);
+    if (parsed.ok) {
+      loadExplicitPuzzle(parsed.graph);
+    } else {
+      loadCampaignLevel(0, 0);
+      setFeedback('is-invalid', parsed.error);
+    }
+  } else if (qDaily !== null) {
     loadDailyChallenge(qDaily || undefined);
   } else if (qType && qSeed !== null) {
-    els.customType.value = qType;
-    els.customSeed.value = qSeed;
-    if (qDiff) els.customDifficulty.value = qDiff;
-    loadCustomPuzzle(qType, qSeed, qDiff ?? 2);
+    if (Object.prototype.hasOwnProperty.call(TYPE_META, qType)) {
+      els.customType.value = qType;
+      els.customSeed.value = qSeed;
+      if (qDiff) els.customDifficulty.value = qDiff;
+      loadCustomPuzzle(qType, qSeed, qDiff ?? 2);
+    } else {
+      loadCampaignLevel(0, 0);
+      setFeedback('is-invalid', `Unsupported puzzle type "${qType}" in URL parameter.`);
+    }
   } else {
     const wIdx = qWorld !== null ? Math.max(0, Math.min(worlds.length - 1, Number(qWorld) || 0)) : 0;
     const lIdx = qLevel !== null ? Math.max(0, Math.min(4, Number(qLevel) || 0)) : 0;

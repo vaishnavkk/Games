@@ -1,4 +1,4 @@
-import { dailySeedForDate, mulberry32, pick, randInt } from './rng.js';
+import { dailySeedForDate, mulberry32, normalizeDailyDate, pick, randInt } from './rng.js';
 import { generatePuzzle, PUZZLE_TYPES } from './generators.js';
 import { solvePuzzle } from './solvers.js';
 
@@ -381,6 +381,7 @@ function getMstHint(graph, playerInput, solved) {
 function getTopoHint(graph, playerInput, solved) {
   const labels = labelsMap(graph);
   const order = Array.isArray(playerInput) ? playerInput : playerInput?.order ?? [];
+  const optOrder = solved.solution.order;
   const pos = new Map();
   order.forEach((id, idx) => pos.set(id, idx));
 
@@ -398,17 +399,17 @@ function getTopoHint(graph, playerInput, solved) {
     }
   }
 
-  // Otherwise suggest next unplaced node whose prerequisites are satisfied
+  // Otherwise suggest next unplaced node whose prerequisites are satisfied (alphabetical priority)
   const placedSet = new Set(order);
   const prereqs = new Map(graph.nodes.map((n) => [n.id, []]));
   for (const e of graph.edges) prereqs.get(e.to)?.push(e.from);
 
-  for (const candidate of solved.solution.order) {
+  for (const candidate of optOrder) {
     if (placedSet.has(candidate)) continue;
     const ready = (prereqs.get(candidate) ?? []).every((p) => placedSet.has(p));
     if (ready) {
       return {
-        caption: `Task ${labels.get(candidate)} has all prerequisites met and can be placed next.`,
+        caption: `Task ${labels.get(candidate)} is the smallest-label ready task with all prerequisites met—place it next (break ties alphabetically: A before B).`,
         highlightNodes: [candidate],
         highlightEdges: [],
         suggestion: { nextNodeId: candidate },
@@ -416,8 +417,24 @@ function getTopoHint(graph, playerInput, solved) {
     }
   }
 
+  // All tasks placed and dependencies met: check alphabetical ready-tie priority against optOrder
+  if (order.length === optOrder.length) {
+    for (let i = 0; i < optOrder.length; i++) {
+      if (order[i] !== optOrder[i]) {
+        const optNode = optOrder[i];
+        const curNode = order[i];
+        return {
+          caption: `All dependencies are met, but break ready ties alphabetically (A before B) for 3★: move ${labels.get(optNode)} before ${labels.get(curNode)}.`,
+          highlightNodes: [optNode, curNode],
+          highlightEdges: [],
+          suggestion: { moveNodeId: optNode, beforeNodeId: curNode },
+        };
+      }
+    }
+  }
+
   return {
-    caption: `All dependencies are satisfied!`,
+    caption: `Optimal alphabetical topological order achieved! Ready to submit for 3★.`,
     highlightNodes: [],
     highlightEdges: [],
     suggestion: {},
@@ -565,7 +582,7 @@ const WORLD_SPECS = [
     type: 'topo-sort',
     title: 'Dependency Citadel',
     algorithm: "Kahn's Algorithm",
-    subtitle: 'Order every task so every prerequisite finishes first',
+    subtitle: 'Order every task so every prerequisite finishes first; break ready ties alphabetically (A before B)',
     levelNames: [
       'Boot Sequence',
       'Parallel Pipelines',
@@ -618,16 +635,14 @@ export function getWorlds() {
 }
 
 /**
- * Return the deterministic Daily Challenge for a date string (YYYY-MM-DD).
+ * Return the deterministic Daily Challenge for a calendar date.
+ * When `dateStr` is a `Date` object or omitted/empty, uses the caller's LOCAL
+ * calendar date via `formatLocalDate` (not UTC `toISOString()`).
+ * Explicit `YYYY-MM-DD` strings are used directly after trimming.
  * @param {string|Date} [dateStr]
  */
 export function getDailyChallenge(dateStr) {
-  const normalizedDate =
-    dateStr instanceof Date
-      ? dateStr.toISOString().slice(0, 10)
-      : dateStr
-        ? String(dateStr).trim()
-        : new Date().toISOString().slice(0, 10);
+  const normalizedDate = normalizeDailyDate(dateStr);
 
   const seed = dailySeedForDate(normalizedDate);
   const rng = mulberry32(seed);

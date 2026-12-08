@@ -210,7 +210,36 @@ function validateMst(graph, playerInput, optimalCost) {
   };
 }
 
-function validateTopoSort(graph, playerInput, optimalCost) {
+/**
+ * Count pairs `(i, j)` with `i < j` in `order` whose relative order is reversed
+ * compared to the canonical alphabetical Kahn order `optOrder`.
+ * @param {string[]} order
+ * @param {string[]} optOrder
+ * @returns {number}
+ */
+function countOrderInversions(order, optOrder) {
+  const optPos = new Map();
+  for (let i = 0; i < optOrder.length; i++) {
+    optPos.set(optOrder[i], i);
+  }
+  let inversions = 0;
+  for (let i = 0; i < order.length; i++) {
+    const posI = optPos.get(order[i]);
+    for (let j = i + 1; j < order.length; j++) {
+      if (posI > optPos.get(order[j])) {
+        inversions++;
+      }
+    }
+  }
+  return inversions;
+}
+
+/**
+ * Validate a topological ordering against all DAG edges and score optimality
+ * relative to Kahn's smallest-ready-label canonical order `optOrder`:
+ * `cost = N + inversions(order, optOrder)`, `optimalCost = N`, `ratio = N / cost`.
+ */
+function validateTopoSort(graph, playerInput, optimalCost, optOrder) {
   const labels = labelsMap(graph);
   const order = Array.isArray(playerInput) ? playerInput : playerInput?.order;
 
@@ -255,13 +284,23 @@ function validateTopoSort(graph, playerInput, optimalCost) {
     }
   }
 
+  const n = graph.nodes.length;
+  const inversions = countOrderInversions(order, optOrder);
+  const cost = n + inversions;
+  const ratio = n === 0 ? 1 : n / cost;
+  const stars = computeStars(true, ratio);
+  const reason =
+    stars === 3
+      ? `Optimal alphabetical topological order across all ${n} tasks (cost ${cost})!`
+      : `Valid topological order with ${inversions} priority inversion${inversions === 1 ? '' : 's'} (cost ${cost}, optimal is ${optimalCost}; pick smallest ready label first).`;
+
   return {
     valid: true,
-    cost: graph.nodes.length,
+    cost,
     optimalCost,
-    ratio: 1,
-    stars: 3,
-    reason: `Valid topological order across all ${graph.nodes.length} tasks!`,
+    ratio,
+    stars,
+    reason,
   };
 }
 
@@ -326,7 +365,7 @@ export function validateSolution(graph, playerInput) {
     case 'mst':
       return validateMst(graph, playerInput, solved.optimalCost);
     case 'topo-sort':
-      return validateTopoSort(graph, playerInput, solved.optimalCost);
+      return validateTopoSort(graph, playerInput, solved.optimalCost, solved.solution.order);
     case 'max-flow':
       return validateMaxFlow(graph, playerInput, solved.optimalCost);
     default:

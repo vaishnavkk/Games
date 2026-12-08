@@ -1,0 +1,22 @@
+Games Hub Regression & Stale Service Worker Verification
+Hub URL: http://127.0.0.1:59080/
+Timestamp: 2026-12-08T02:58:56.776Z
+
+=== Part A: Root Hub Navigation & Sibling Game Console/Pageerror Regression ===
+HUB "/" (title="VAISHNAV / GAMES", tiles=9): console.error=0, pageerror=0, http>=400=0
+GAME [PRISM] (prism/ -> http://127.0.0.1:59080/prism/, title="PRISM · Optical Laser & Refraction Bench"): console.error=0, pageerror=0, http>=400=0
+GAME [Aegis Vector] (aegis-vector/ -> http://127.0.0.1:59080/aegis-vector/, title="AEGIS VECTOR — Tactical Radar Intercept"): console.error=0, pageerror=0, http>=400=0
+GAME [Robot Factory Defense] (robot-factory-defense/ -> http://127.0.0.1:59080/robot-factory-defense/, title="Robot Factory Defense"): console.error=0, pageerror=0, http>=400=0
+GAME [GeoTrivia: Earth Explorer] (earth-trivia/ -> http://127.0.0.1:59080/earth-trivia/, title="GeoTrivia | 3D Interactive Geography Trivia"): console.error=0, pageerror=0, http>=400=0
+GAME [Pulse Dodge] (pulse-dodge/ -> http://127.0.0.1:59080/pulse-dodge/, title="Pulse Dodge — Neon Arena"): console.error=0, pageerror=0, http>=400=0
+GAME [Tricky Meadow] (tricky-meadow/dist/ -> http://127.0.0.1:59080/tricky-meadow/dist/, title="Tricky Meadow — Kids' Trick Puzzle Game"): console.error=0, pageerror=0, http>=400=0
+GAME [Matrixfall] (matrix-fall/ -> http://127.0.0.1:59080/matrix-fall/, title="Matrixfall — Glassmorphic Falling Blocks"): console.error=0, pageerror=0, http>=400=0
+GAME [CRUCIBLE] (crucible/ -> http://127.0.0.1:59080/crucible/, title="CRUCIBLE — Cellular Automata Puzzle Lab"): console.error=0, pageerror=0, http>=400=0
+GAME [Algorithm Arena] (algorithm-arena/ -> http://127.0.0.1:59080/algorithm-arena/, title="Algorithm Arena"): console.error=0, pageerror=0, http>=400=0
+
+=== Part B: Stale Service Worker Cache Eviction Test (games-hub-v1 & games-hub-v2 -> games-hub-v3) ===
+Seeded stale caches before SW activation: [games-hub-v1, games-hub-v2]
+After SW activation + reload: caches=[games-hub-v3], controller=true (http://127.0.0.1:59080/sw.js)
+SW Verification PASS: evicted [games-hub-v1, games-hub-v2], kept [games-hub-v3], fresh "/" & "/algorithm-arena/" served with console.error=0, pageerror=0, http>=400=0
+
+SUMMARY: HUB REGRESSION & STALE SW PASSED (Hub + 9 games + Stale SW eviction: 0 console errors, 0 pageerrors)

@@ -364,13 +364,24 @@ function solveMst(graph) {
 }
 
 /**
- * Kahn's topological sort solver.
+ * Kahn's alphabetical priority-queue topological sort solver.
+ *
+ * Optimality metric: among all valid topological orderings of the `N` tasks
+ * (every directed prerequisite `u -> v` satisfied), Kahn's priority queue pops
+ * the ready zero-in-degree task with the smallest alphabetical `label`
+ * (`A < B < C...`) at every step, producing the canonical optimal order
+ * `optOrder` with `optimalCost = N` (0 priority inversions).
  */
 function solveTopoSort(graph) {
   const labels = nodeLabelMap(graph);
   const { nodes, edges } = graph;
   const inDegree = new Map();
   const adj = new Map();
+  const compareByLabel = (a, b) => {
+    const la = String(labels.get(a) ?? a);
+    const lb = String(labels.get(b) ?? b);
+    return la.localeCompare(lb, 'en') || String(a).localeCompare(String(b), 'en');
+  };
 
   for (const node of nodes) {
     inDegree.set(node.id, 0);
@@ -383,13 +394,13 @@ function solveTopoSort(graph) {
     }
   }
   for (const list of adj.values()) {
-    list.sort((a, b) => a.to.localeCompare(b.to));
+    list.sort((a, b) => compareByLabel(a.to, b.to));
   }
 
   const ready = nodes
     .filter((n) => inDegree.get(n.id) === 0)
     .map((n) => n.id)
-    .sort((a, b) => (labels.get(a) ?? a).localeCompare(labels.get(b) ?? b));
+    .sort(compareByLabel);
 
   const order = [];
   const acceptedEdges = [];
@@ -400,7 +411,7 @@ function solveTopoSort(graph) {
     makeStep(
       steps.length,
       'init',
-      `Compute in-degrees; Kahn's ready queue begins with zero-dependency tasks [${readyLabels || 'none'}].`,
+      `Compute in-degrees; Kahn's alphabetical priority queue (A < B < C…) begins with zero-dependency tasks [${readyLabels || 'none'}].`,
       {
         frontierNodes: ready.slice(),
         queue: ready.slice(),
@@ -418,7 +429,7 @@ function solveTopoSort(graph) {
       makeStep(
         steps.length,
         'pop',
-        `Pop ready task ${uLbl} (0 remaining prerequisites) and place it #${order.length} in topological order.`,
+        `Pop smallest ready task ${uLbl} alphabetically (0 remaining prerequisites) and place it #${order.length} in topological order.`,
         {
           activeNode: u,
           visitedNodes: order.slice(),
@@ -439,12 +450,12 @@ function solveTopoSort(graph) {
 
       if (nextDeg === 0) {
         ready.push(v);
-        ready.sort((a, b) => (labels.get(a) ?? a).localeCompare(labels.get(b) ?? b));
+        ready.sort(compareByLabel);
         steps.push(
           makeStep(
             steps.length,
             'enqueue',
-            `Unlock ${vLbl} via ${uLbl} → ${vLbl}: its last prerequisite finished (in-degree 0), so it joins the queue.`,
+            `Unlock ${vLbl} via ${uLbl} → ${vLbl}: its last prerequisite finished (in-degree 0), so it enters the alphabetical priority queue.`,
             {
               activeNodes: [u, v],
               visitedNodes: order.slice(),
@@ -494,7 +505,7 @@ function solveTopoSort(graph) {
     makeStep(
       steps.length,
       'done',
-      `Topological order complete across all ${nodes.length} tasks: ${orderStr}.`,
+      `Optimal alphabetical topological order complete across all ${nodes.length} tasks (cost ${nodes.length}, 0 inversions): ${orderStr}.`,
       {
         visitedNodes: order.slice(),
         order: order.slice(),
