@@ -1,0 +1,962 @@
+/* ==========================================================================
+   Algorithm Arena — Matte Studio Theme & 60fps SVG Motion
+   Owned by @feel. Structural layout & grid geometry live in ./base.css.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Matte studio surfaces */
+  --bg-canvas: #12161d;
+  --bg-surface: #1a202a;
+  --bg-surface-alt: #202835;
+  --bg-board: #141922;
+  --bg-control: #242d3c;
+  --bg-control-hover: #2d384b;
+  --bg-badge: #222a38;
+
+  /* Borders & dividers */
+  --border-subtle: #2b3444;
+  --border-strong: #3a465c;
+
+  /* Typography & ink (high contrast >= 4.5:1) */
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --ink-primary: #edf2f8;
+  --ink-secondary: #a8b5c7;
+  --ink-muted: #93a1b5;
+  --ink-inverse: #091018;
+
+  /* Semantic studio accents */
+  --accent-primary: #38bdf8;
+  --accent-primary-soft: rgba(56, 189, 248, 0.16);
+  --accent-teal: #2dd4bf;
+  --accent-teal-soft: rgba(45, 212, 191, 0.16);
+  --accent-violet: #a78bfa;
+  --accent-violet-soft: rgba(167, 139, 250, 0.18);
+  --accent-emerald: #34d399;
+  --accent-emerald-soft: rgba(52, 211, 153, 0.15);
+  --accent-amber: #fbbf24;
+  --accent-amber-soft: rgba(251, 191, 36, 0.17);
+  --accent-coral: #fb7185;
+  --accent-coral-soft: rgba(251, 113, 133, 0.16);
+
+  /* Radii & elevation (matte, restrained shadows) */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-card: 0 4px 16px rgba(5, 8, 14, 0.34);
+  --shadow-focus: 0 0 0 3px rgba(56, 189, 248, 0.38);
+
+  /* Motion timings */
+  --ease-studio: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-med: 280ms;
+  --dur-draw: 420ms;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Header & Brand */
+.aa-brand-mark {
+  background: linear-gradient(135deg, var(--accent-teal), var(--accent-primary));
+  color: var(--ink-inverse);
+  box-shadow: 0 2px 10px rgba(56, 189, 248, 0.22);
+}
+
+.aa-title {
+  color: var(--ink-primary);
+  letter-spacing: -0.01em;
+}
+
+.aa-subtitle,
+.aa-level-desc,
+.aa-card-meta,
+.aa-metric-label,
+.aa-empty-hint {
+  color: var(--ink-secondary);
+}
+
+.aa-empty-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.aa-stat-pill,
+.aa-metric-pill {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+}
+
+.aa-star-icon,
+.aa-level-stars-pill,
+.aa-level-pill-stars,
+.aa-feedback-stars {
+  color: var(--accent-amber);
+}
+
+/* Shared Studio Surfaces */
+.studio-surface,
+.panel,
+.card,
+.topbar,
+.board-stage,
+.replay-bar,
+.aa-stage-card,
+.aa-card,
+.aa-seed-form {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.aa-replay-panel.is-playing {
+  border-color: var(--accent-primary);
+}
+
+.aa-svg-wrap,
+.board-stage {
+  background-color: var(--bg-board);
+  background-image: radial-gradient(rgba(168, 181, 199, 0.11) 1px, transparent 1px);
+  background-size: 22px 22px;
+  border: 1px solid var(--border-subtle);
+}
+
+/* Campaign Tabs & Level Pills */
+.aa-world-tab,
+.aa-level-pill,
+.aa-seed-summary {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  transition:
+    background-color var(--dur-fast) var(--ease-studio),
+    border-color var(--dur-fast) var(--ease-studio),
+    transform var(--dur-fast) var(--ease-studio);
+}
+
+.aa-world-tab:hover,
+.aa-level-pill:hover,
+.aa-seed-summary:hover {
+  background-color: var(--bg-surface-alt);
+  border-color: var(--border-strong);
+}
+
+.aa-world-tab-top {
+  color: var(--ink-secondary);
+}
+
+.aa-world-tab.is-active,
+.aa-level-pill.is-active {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: var(--ink-primary);
+}
+
+.aa-world-tab.is-active .aa-world-tab-top {
+  color: #bae6fd;
+}
+
+.aa-level-pill-num {
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+/* Form Inputs & Selects */
+input,
+select,
+.aa-flow-input,
+.aa-field input,
+.aa-field select {
+  font-family: inherit;
+  color: var(--ink-primary);
+  background-color: var(--bg-board);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease-studio),
+    background-color var(--dur-fast) var(--ease-studio),
+    box-shadow var(--dur-fast) var(--ease-studio);
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+.aa-flow-input:hover:not(:disabled) {
+  border-color: var(--accent-primary);
+}
+
+input:focus,
+select:focus,
+.aa-flow-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: var(--shadow-focus);
+}
+
+.aa-field {
+  color: var(--ink-secondary);
+}
+
+/* Interactive Buttons */
+button,
+.btn,
+.aa-btn,
+.aa-icon-btn {
+  color: var(--ink-primary);
+  background-color: var(--bg-control);
+  border: 1px solid var(--border-strong);
+  transition:
+    background-color var(--dur-fast) var(--ease-studio),
+    border-color var(--dur-fast) var(--ease-studio),
+    transform var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-fast) var(--ease-studio);
+}
+
+button:hover:not(:disabled),
+.btn:hover:not(:disabled),
+.aa-btn:hover:not(:disabled),
+.aa-icon-btn:hover:not(:disabled) {
+  background-color: var(--bg-control-hover);
+  border-color: var(--accent-primary);
+}
+
+button:active:not(:disabled),
+.btn:active:not(:disabled),
+.aa-btn:active:not(:disabled),
+.aa-icon-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:focus-visible,
+.btn:focus-visible,
+.aa-btn:focus-visible,
+.aa-icon-btn:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+button:disabled,
+.btn:disabled,
+.aa-btn:disabled,
+.aa-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary,
+.aa-btn-primary,
+button.primary {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--ink-inverse);
+  font-weight: 700;
+}
+
+.btn-primary:hover:not(:disabled),
+.aa-btn-primary:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background-color: #60cbfa;
+  border-color: #60cbfa;
+}
+
+.btn-accent,
+.aa-btn-accent {
+  background-color: var(--accent-teal-soft);
+  border-color: var(--accent-teal);
+  color: #ccfbf1;
+}
+
+.btn-accent:hover:not(:disabled),
+.aa-btn-accent:hover:not(:disabled),
+.aa-btn-accent.is-active {
+  background-color: var(--accent-teal);
+  border-color: var(--accent-teal);
+  color: var(--ink-inverse);
+}
+
+.aa-btn-secondary {
+  background-color: var(--bg-control);
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.aa-btn-primary.is-playing {
+  background-color: var(--accent-amber);
+  border-color: var(--accent-amber);
+  color: var(--ink-inverse);
+}
+
+/* Badges, Pills & Replay Queue Chips */
+.badge,
+.pill,
+.aa-algo-badge,
+.aa-diff-badge,
+.aa-seed-badge,
+.aa-trail-chip,
+.aa-node-balance-pill,
+.replay-badge {
+  background-color: var(--bg-badge);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
+  transition:
+    transform var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-fast) var(--ease-studio),
+    background-color var(--dur-fast) var(--ease-studio),
+    border-color var(--dur-fast) var(--ease-studio);
+}
+
+.aa-algo-badge {
+  background-color: var(--accent-primary-soft);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.aa-diff-badge {
+  background-color: var(--accent-violet-soft);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #ddd6fe;
+}
+
+.aa-seed-badge {
+  font-family: var(--font-mono);
+  color: var(--ink-secondary);
+}
+
+.aa-trail-chip {
+  background-color: var(--accent-emerald-soft);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #d1fae5;
+}
+
+.aa-node-balance-pill {
+  font-family: var(--font-mono);
+}
+
+.aa-node-balance-pill.is-balanced {
+  background-color: var(--accent-emerald-soft);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+
+.aa-node-balance-pill.is-unbalanced {
+  background-color: var(--accent-coral-soft);
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fecdd3;
+}
+
+.replay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.58rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  animation: badge-pop 220ms var(--ease-studio) both;
+}
+
+.replay-badge.is-label {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--ink-secondary);
+  padding-left: 0;
+  padding-right: 0.25rem;
+}
+
+.replay-badge.is-muted {
+  color: var(--ink-muted);
+}
+
+.replay-badge.is-active {
+  background-color: var(--accent-amber-soft);
+  border-color: var(--accent-amber);
+  color: #fde68a;
+}
+
+.replay-badge.is-accepted,
+.replay-badge.is-visited {
+  background-color: var(--accent-emerald-soft);
+  border-color: var(--accent-emerald);
+  color: #a7f3d0;
+}
+
+.replay-badge.is-frontier {
+  background-color: var(--accent-primary-soft);
+  border-color: var(--accent-primary);
+  color: #bae6fd;
+}
+
+.aa-replay-queue.is-empty {
+  display: none;
+}
+
+/* Feedback Banner & Status */
+.aa-feedback-banner,
+.status-banner,
+.result-card {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  transition:
+    border-color var(--dur-med) var(--ease-studio),
+    background-color var(--dur-med) var(--ease-studio),
+    opacity var(--dur-med) var(--ease-studio);
+}
+
+.aa-feedback-banner.is-valid,
+.status-banner.is-valid {
+  border-color: var(--accent-emerald);
+  background-color: rgba(52, 211, 153, 0.12);
+}
+
+.aa-feedback-banner.is-invalid,
+.status-banner.is-invalid {
+  border-color: var(--accent-coral);
+  background-color: rgba(251, 113, 133, 0.12);
+}
+
+.aa-feedback-banner.is-hint {
+  border-color: var(--accent-primary);
+  background-color: rgba(56, 189, 248, 0.12);
+}
+
+.aa-feedback-banner.is-warn {
+  border-color: var(--accent-amber);
+  background-color: rgba(251, 191, 36, 0.12);
+}
+
+/* Replay Counter & Caption */
+.aa-replay-counter {
+  font-family: var(--font-mono);
+  color: var(--ink-secondary);
+}
+
+.aa-replay-caption,
+.replay-caption {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-primary);
+  color: var(--ink-primary);
+  transition:
+    border-color var(--dur-fast) var(--ease-studio),
+    background-color var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-fast) var(--ease-studio);
+}
+
+.aa-replay-caption[data-step-type="accept"],
+.aa-replay-caption[data-step-type="done"],
+.replay-caption[data-step-type="accept"],
+.replay-caption[data-step-type="done"] {
+  border-left-color: var(--accent-emerald);
+}
+
+.aa-replay-caption[data-step-type="reject"],
+.aa-replay-caption[data-step-type="skip"],
+.replay-caption[data-step-type="reject"],
+.replay-caption[data-step-type="skip"] {
+  border-left-color: var(--accent-coral);
+}
+
+.aa-replay-caption[data-step-type="relax"],
+.aa-replay-caption[data-step-type="augment"],
+.aa-replay-caption[data-step-type="enqueue"],
+.replay-caption[data-step-type="relax"],
+.replay-caption[data-step-type="augment"],
+.replay-caption[data-step-type="enqueue"] {
+  border-left-color: var(--accent-amber);
+}
+
+/* Side Panel Cards: MST Edges, Topo-Sort Tasks, Max-Flow Rows */
+.aa-edge-chip-row,
+.aa-topo-card,
+.aa-flow-row,
+.task-card {
+  background-color: var(--bg-surface-alt);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  transition:
+    transform var(--dur-fast) var(--ease-studio),
+    border-color var(--dur-fast) var(--ease-studio),
+    background-color var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-fast) var(--ease-studio);
+}
+
+.aa-topo-card:hover,
+.task-card:hover {
+  border-color: var(--accent-primary);
+}
+
+.aa-topo-card.is-selected,
+.task-card.is-selected,
+.aa-topo-card.is-dragging,
+.task-card.is-dragging {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary-soft);
+}
+
+.aa-topo-card.is-drop-target {
+  border-color: var(--accent-teal);
+  background-color: var(--accent-teal-soft);
+  transform: translateY(-1px);
+}
+
+.aa-topo-rank {
+  background-color: var(--bg-control);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+}
+
+.aa-topo-deps,
+.aa-flow-edge-cap {
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+}
+
+.aa-flow-row.is-saturated {
+  border-color: var(--accent-primary);
+  background-color: rgba(56, 189, 248, 0.1);
+}
+
+.aa-flow-row.is-overcap {
+  border-color: var(--accent-coral);
+  background-color: var(--accent-coral-soft);
+}
+
+.aa-violations-list {
+  color: #fda4af;
+}
+
+/* ==========================================================================
+   SVG Graph Board — Nodes, Edges, Interactive & 60fps Replay States
+   ========================================================================== */
+
+.aa-graph-svg,
+.graph-svg {
+  display: block;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- Edges --- */
+.graph-edge {
+  cursor: pointer;
+  outline: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: opacity var(--dur-med) var(--ease-studio);
+}
+
+.graph-edge:focus,
+.graph-edge:focus:not(:focus-visible),
+.graph-node:focus,
+.graph-node:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.graph-edge:focus-visible .edge-line {
+  stroke: var(--accent-primary);
+  stroke-width: 5;
+}
+
+.graph-node:focus-visible .node-circle {
+  stroke: var(--accent-primary);
+  stroke-width: 4;
+}
+
+.edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 24;
+  stroke-linecap: round;
+}
+
+.edge-line {
+  fill: none;
+  stroke: #566782;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    stroke var(--dur-med) var(--ease-studio),
+    stroke-width var(--dur-med) var(--ease-studio),
+    opacity var(--dur-med) var(--ease-studio),
+    stroke-dashoffset var(--dur-draw) var(--ease-studio);
+}
+
+.graph-edge:hover .edge-line {
+  stroke: #859bbb;
+  stroke-width: 4;
+}
+
+.edge-tag {
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-studio);
+}
+
+.edge-tag-bg {
+  fill: #1b222e;
+  stroke: #38455b;
+  stroke-width: 1.25;
+  transition:
+    fill var(--dur-fast) var(--ease-studio),
+    stroke var(--dur-fast) var(--ease-studio);
+}
+
+.edge-label {
+  fill: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Interactive & Replay Edge States */
+.graph-edge.is-selected .edge-line,
+.graph-edge.is-accepted .edge-line {
+  stroke: var(--accent-emerald);
+  stroke-width: 4.5;
+}
+
+.graph-edge.is-selected .edge-tag-bg,
+.graph-edge.is-accepted .edge-tag-bg {
+  fill: #122b25;
+  stroke: var(--accent-emerald);
+}
+
+.graph-edge.is-active .edge-line {
+  stroke: var(--accent-amber);
+  stroke-width: 5;
+}
+
+.graph-edge.is-active .edge-tag-bg {
+  fill: #2d2412;
+  stroke: var(--accent-amber);
+}
+
+.graph-edge.is-rejected .edge-line {
+  stroke: var(--accent-coral);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
+  opacity: 0.55;
+}
+
+.graph-edge.is-rejected .edge-tag-bg {
+  fill: #2c171d;
+  stroke: var(--accent-coral);
+  opacity: 0.75;
+}
+
+.graph-edge.is-saturated .edge-line {
+  stroke: var(--accent-primary);
+  stroke-width: 4.5;
+}
+
+.graph-edge.is-saturated .edge-tag-bg {
+  fill: #122938;
+  stroke: var(--accent-primary);
+}
+
+.graph-edge.is-overcap .edge-line {
+  stroke: var(--accent-coral);
+  stroke-width: 5;
+}
+
+.graph-edge.is-overcap .edge-tag-bg {
+  fill: #35161e;
+  stroke: var(--accent-coral);
+}
+
+.graph-edge.is-hint .edge-line {
+  stroke: var(--accent-primary);
+  stroke-width: 4.5;
+  stroke-dasharray: 8 4;
+}
+
+/* Flowing dashed highlight for active augmenting paths in max-flow */
+.graph-edge.is-flowing .edge-line {
+  stroke: var(--accent-amber);
+  stroke-width: 5;
+  stroke-dasharray: 10 6;
+  animation: flow-march 750ms linear infinite;
+}
+
+/* Smooth path-draw transition */
+.graph-edge.is-path-draw .edge-line {
+  transition:
+    stroke var(--dur-med) var(--ease-studio),
+    stroke-width var(--dur-med) var(--ease-studio),
+    stroke-dashoffset var(--dur-draw) var(--ease-studio);
+}
+
+/* MST accepted pulse */
+.graph-edge.is-accept-pulse .edge-line {
+  animation: edge-accept-pulse 460ms var(--ease-studio);
+}
+
+/* Crisp edge-rejection shake animation (400ms) */
+.graph-edge.is-shaking {
+  animation: edge-shake 400ms var(--ease-studio);
+}
+
+.graph-edge.is-shaking .edge-line {
+  stroke: var(--accent-coral);
+  stroke-width: 4.5;
+}
+
+.graph-edge.is-shaking .edge-tag-bg {
+  fill: #35161e;
+  stroke: var(--accent-coral);
+}
+
+/* --- Nodes --- */
+.graph-node {
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    transform var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-med) var(--ease-studio);
+}
+
+.graph-node:hover {
+  transform: scale(1.06);
+}
+
+.node-circle {
+  fill: #202836;
+  stroke: #647693;
+  stroke-width: 2.5;
+  transition:
+    fill var(--dur-med) var(--ease-studio),
+    stroke var(--dur-med) var(--ease-studio),
+    stroke-width var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-med) var(--ease-studio);
+}
+
+.node-label {
+  fill: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.node-badge {
+  fill: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  pointer-events: none;
+  transition:
+    fill var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-fast) var(--ease-studio);
+}
+
+.node-subbadge {
+  fill: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+  transition:
+    fill var(--dur-fast) var(--ease-studio),
+    opacity var(--dur-fast) var(--ease-studio);
+}
+
+/* Node semantic role states */
+.graph-node.is-start .node-circle,
+.graph-node.is-source .node-circle {
+  fill: #132d2c;
+  stroke: var(--accent-teal);
+  stroke-width: 3;
+}
+
+.graph-node.is-start .node-badge,
+.graph-node.is-source .node-badge {
+  fill: var(--accent-teal);
+}
+
+.graph-node.is-target .node-circle,
+.graph-node.is-sink .node-circle {
+  fill: #261e3d;
+  stroke: var(--accent-violet);
+  stroke-width: 3;
+}
+
+.graph-node.is-target .node-badge,
+.graph-node.is-sink .node-badge {
+  fill: var(--accent-violet);
+}
+
+/* Player selection / replay / conservation states */
+.graph-node.is-selected .node-circle,
+.graph-node.is-visited .node-circle,
+.graph-node.is-accepted .node-circle {
+  fill: #143028;
+  stroke: var(--accent-emerald);
+  stroke-width: 3;
+}
+
+.graph-node.is-visited .node-subbadge,
+.graph-node.is-accepted .node-subbadge {
+  fill: #a7f3d0;
+}
+
+.graph-node.is-frontier .node-circle {
+  fill: #13293a;
+  stroke: var(--accent-primary);
+  stroke-width: 2.75;
+}
+
+.graph-node.is-frontier .node-subbadge {
+  fill: #bae6fd;
+}
+
+.graph-node.is-active {
+  transform: scale(1.09);
+}
+
+.graph-node.is-active .node-circle {
+  fill: #312511;
+  stroke: var(--accent-amber);
+  stroke-width: 3.5;
+}
+
+.graph-node.is-active .node-subbadge {
+  fill: #fde68a;
+}
+
+.graph-node.is-balanced .node-subbadge,
+.graph-node.is-balanced .node-badge {
+  fill: var(--accent-emerald);
+}
+
+.graph-node.is-unbalanced .node-circle {
+  fill: #331820;
+  stroke: var(--accent-coral);
+  stroke-width: 3.25;
+}
+
+.graph-node.is-unbalanced .node-subbadge,
+.graph-node.is-unbalanced .node-badge {
+  fill: var(--accent-coral);
+}
+
+.graph-node.is-hint .node-circle {
+  stroke: var(--accent-primary);
+  stroke-width: 3.5;
+  stroke-dasharray: 5 3;
+}
+
+/* ==========================================================================
+   60fps Keyframes (transform / opacity / stroke-dashoffset only)
+   ========================================================================== */
+
+@keyframes edge-shake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  18% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  36% {
+    transform: translate3d(6px, 0, 0);
+  }
+  54% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  72% {
+    transform: translate3d(4px, 0, 0);
+  }
+  88% {
+    transform: translate3d(-2px, 0, 0);
+  }
+}
+
+@keyframes edge-accept-pulse {
+  0% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes flow-march {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes badge-pop {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   Responsive Tuning: Desktop (1280px+) & Mobile (390px)
+   ========================================================================== */
+
+@media (min-width: 1120px) {
+  .aa-replay-caption {
+    font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .aa-stage-card,
+  .aa-card {
+    border-radius: var(--radius-md);
+  }
+
+  .node-label {
+    font-size: 13.5px;
+  }
+
+  .edge-label {
+    font-size: 12.5px;
+  }
+
+  .node-badge,
+  .node-subbadge {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Algorithm Arena</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a202a'/%3E%3Ccircle cx='9' cy='16' r='3.5' fill='%232dd4bf'/%3E%3Ccircle cx='23' cy='10' r='3.5' fill='%2338bdf8'/%3E%3Ccircle cx='23' cy='22' r='3.5' fill='%23a78bfa'/%3E%3Cpath d='M12 14.5 L20 11 M12 17.5 L20 21' stroke='%23edf2f8' stroke-width='2'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles/base.css" />
+    <link rel="stylesheet" href="./styles/theme.css" />
+  </head>
+  <body>
+    <div class="aa-shell" id="app-shell">
+      <header class="aa-header topbar">
+        <div class="aa-brand">
+          <div class="aa-brand-mark" aria-hidden="true">AA</div>
+          <div class="aa-brand-text">
+            <h1 class="aa-title">Algorithm Arena</h1>
+            <p class="aa-subtitle" id="header-subtitle">Graph Strategy Puzzles &amp; Beat the Machine</p>
+          </div>
+        </div>
+
+        <div class="aa-header-actions">
+          <div class="aa-stat-pill pill" id="total-stars-pill" title="Total campaign stars earned">
+            <span class="aa-star-icon stars" aria-hidden="true">&#9733;</span>
+            <span id="total-stars-value">0 / 60</span>
+          </div>
+          <button
+            type="button"
+            class="aa-btn aa-btn-accent btn btn-accent"
+            id="daily-challenge-btn"
+            data-testid="daily-challenge-btn"
+          >
+            Daily Challenge
+          </button>
+        </div>
+      </header>
+
+      <section class="aa-campaign" aria-label="Campaign selector">
+        <div class="aa-world-tabs" id="world-tabs" role="tablist" aria-label="Algorithm Worlds"></div>
+
+        <div class="aa-level-row">
+          <div class="aa-level-list" id="level-list" role="list" aria-label="World levels"></div>
+
+          <details class="aa-seed-drawer" id="seed-drawer">
+            <summary class="aa-seed-summary btn btn-ghost">Custom Seed</summary>
+            <form class="aa-seed-form panel" id="custom-seed-form">
+              <label class="aa-field">
+                <span>Type</span>
+                <select id="custom-type" name="type">
+                  <option value="shortest-path">Shortest Path</option>
+                  <option value="mst">MST</option>
+                  <option value="topo-sort">Task Order</option>
+                  <option value="max-flow">Max Flow</option>
+                </select>
+              </label>
+              <label class="aa-field">
+                <span>Seed</span>
+                <input id="custom-seed" name="seed" type="text" value="101" />
+              </label>
+              <label class="aa-field">
+                <span>Diff</span>
+                <select id="custom-difficulty" name="difficulty">
+                  <option value="1">1</option>
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+              </label>
+              <button type="submit" class="aa-btn aa-btn-secondary" id="load-custom-btn">Load</button>
+            </form>
+          </details>
+        </div>
+      </section>
+
+      <main class="aa-workspace">
+        <section class="aa-stage-card studio-surface" aria-label="Puzzle board">
+          <div class="aa-stage-head">
+            <div class="aa-stage-titles">
+              <div class="aa-badge-row">
+                <span class="aa-algo-badge badge" id="puzzle-algo-badge">Dijkstra</span>
+                <span class="aa-diff-badge badge" id="puzzle-diff-badge">Level 1</span>
+                <span class="aa-seed-badge badge" id="puzzle-seed-badge">Seed 1017</span>
+              </div>
+              <h2 class="aa-level-title" id="puzzle-title">Trailhead Crossing</h2>
+              <p class="aa-level-desc" id="puzzle-objective">
+                Click connected nodes from Start to Target to find the minimum-cost path.
+              </p>
+            </div>
+
+            <div class="aa-stage-metrics">
+              <div class="aa-metric-pill pill" id="live-metric-pill">
+                <span class="aa-metric-label" id="live-metric-label">Cost</span>
+                <strong class="aa-metric-value" id="live-metric-value">0</strong>
+              </div>
+              <div class="aa-metric-pill pill aa-level-stars-pill" id="level-stars-pill" aria-label="Best stars on level">
+                <span class="stars" id="level-stars-display">&#9734;&#9734;&#9734;</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="aa-svg-wrap board-stage" id="svg-wrap">
+            <svg
+              id="graph-svg"
+              class="aa-graph-svg graph-svg"
+              viewBox="0 0 800 520"
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label="Interactive algorithm puzzle graph"
+            ></svg>
+          </div>
+
+          <div class="aa-feedback-banner status-banner" id="feedback-banner" role="status" aria-live="polite">
+            <span class="aa-feedback-stars stars" id="feedback-stars" aria-hidden="true"></span>
+            <span class="aa-feedback-text" id="feedback-text">Select your moves on the board or panel, then click Submit.</span>
+          </div>
+
+          <div class="aa-action-bar">
+            <button type="button" class="aa-btn aa-btn-secondary btn" id="hint-btn" data-testid="hint-btn">
+              Hint (<span id="hints-left">3</span>)
+            </button>
+            <button type="button" class="aa-btn aa-btn-secondary btn" id="reset-btn" data-testid="reset-btn">
+              Reset
+            </button>
+            <button type="button" class="aa-btn aa-btn-primary btn btn-primary" id="submit-btn" data-testid="submit-btn">
+              Submit Solution
+            </button>
+            <button type="button" class="aa-btn aa-btn-accent btn btn-accent" id="beat-machine-btn" data-testid="beat-machine-btn">
+              Beat the Machine
+            </button>
+          </div>
+        </section>
+
+        <aside class="aa-side-panel" aria-label="Puzzle controls and replay">
+          <section class="aa-card card aa-mode-card" id="mode-panel">
+            <div class="aa-card-head">
+              <h3 class="aa-card-title" id="mode-panel-title">Controls</h3>
+              <span class="aa-card-meta" id="mode-panel-meta"></span>
+            </div>
+            <div class="aa-mode-body" id="mode-panel-body"></div>
+          </section>
+
+          <section class="aa-card card aa-replay-panel replay-bar" id="replay-panel" aria-label="Beat the Machine replay">
+            <div class="aa-card-head">
+              <h3 class="aa-card-title">Beat the Machine</h3>
+              <span class="aa-replay-counter badge" id="replay-counter">0 / 0</span>
+            </div>
+
+            <div class="aa-replay-controls">
+              <button type="button" class="aa-btn aa-btn-sm btn" id="replay-prev-btn" aria-label="Previous step">Prev</button>
+              <button type="button" class="aa-btn aa-btn-sm aa-btn-primary btn btn-primary" id="replay-play-btn" aria-label="Play or pause replay">Play</button>
+              <button type="button" class="aa-btn aa-btn-sm btn" id="replay-next-btn" aria-label="Next step">Next</button>
+              <button type="button" class="aa-btn aa-btn-sm btn" id="replay-reset-btn" aria-label="Reset replay">Reset</button>
+              <label class="aa-replay-speed">
+                <span class="sr-only">Replay speed</span>
+                <select id="replay-speed-select" aria-label="Replay speed">
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2x</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="aa-replay-caption replay-caption" id="replay-caption" role="status" aria-live="polite">
+              Press Play or Next to watch the reference algorithm step by step.
+            </div>
+            <div class="aa-replay-queue" id="replay-queue"></div>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="./ui/app.js"></script>
+  </body>
+</html>
