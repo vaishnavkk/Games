@@ -7,6 +7,7 @@ import {
   SVG_HEIGHT,
   mulberry32,
   hashSeed,
+  formatLocalDate,
   dailySeedForDate,
   randInt,
   pick,
@@ -634,11 +635,11 @@ test('5. Seed, daily seed, type, difficulty, and cost distribution are not clust
   const diffCounts = new Array(5).fill(0);
   const costsByType = new Map(PUZZLE_TYPES.map((t) => [t, []]));
 
-  const start = new Date('2026-01-01T00:00:00Z');
+  const startYear = 2026;
   const DAYS = 365;
   for (let d = 0; d < DAYS; d++) {
-    const dt = new Date(start.getTime() + d * 86400_000);
-    const yyyyMmDd = dt.toISOString().slice(0, 10);
+    const dt = new Date(startYear, 0, 1 + d, 12, 0, 0);
+    const yyyyMmDd = formatLocalDate(dt);
     const seed = dailySeedForDate(yyyyMmDd);
     assert.equal(seed, dailySeedForDate(dt));
 
@@ -851,9 +852,359 @@ test('6f. getWorlds (4x5 = 20 levels) & getDailyChallenge produce valid, solvabl
   }
 
   const d1 = getDailyChallenge('2026-12-08');
-  const d2 = getDailyChallenge(new Date('2026-12-08T15:30:00Z'));
+  const d2 = getDailyChallenge(new Date(2026, 11, 8, 12, 0, 0));
   const d3 = getDailyChallenge('2026-12-09');
   assert.equal(JSON.stringify(d1), JSON.stringify(d2));
   assert.notEqual(d1.seed, d3.seed);
   assert.equal(validateSolution(d1.graph, solvePuzzle(d1.graph).solution).stars, 3);
+});
+
+// ---------------------------------------------------------------------------
+// 7. Topo-sort optimality metric: priority-inversion scoring (< 3 stars)
+// ---------------------------------------------------------------------------
+
+function countInversionsRef(order, optOrder) {
+  const optPos = new Map(optOrder.map((id, idx) => [id, idx]));
+  let inv = 0;
+  for (let i = 0; i < order.length; i++) {
+    for (let j = i + 1; j < order.length; j++) {
+      if (optPos.get(order[i]) > optPos.get(order[j])) inv++;
+    }
+  }
+  return inv;
+}
+
+function reverseTieBreakTopoOrder(graph) {
+  const labels = new Map(graph.nodes.map((n) => [n.id, String(n.label ?? n.id)]));
+  const cmp = (a, b) =>
+    labels.get(a).localeCompare(labels.get(b), 'en') || String(a).localeCompare(String(b), 'en');
+  const inDeg = new Map(graph.nodes.map((n) => [n.id, 0]));
+  const adj = new Map(graph.nodes.map((n) => [n.id, []]));
+  for (const e of graph.edges) {
+    adj.get(e.from).push(e.to);
+    inDeg.set(e.to, inDeg.get(e.to) + 1);
+  }
+  const ready = graph.nodes
+    .filter((n) => inDeg.get(n.id) === 0)
+    .map((n) => n.id)
+    .sort((a, b) => cmp(b, a));
+  const order = [];
+  let sawTie = false;
+  while (ready.length > 0) {
+    if (ready.length > 1) sawTie = true;
+    const u = ready.shift();
+    order.push(u);
+    for (const v of adj.get(u)) {
+      const nd = inDeg.get(v) - 1;
+      inDeg.set(v, nd);
+      if (nd === 0) {
+        ready.push(v);
+        ready.sort((a, b) => cmp(b, a));
+      }
+    }
+  }
+  return { order, sawTie };
+}
+
+test('7. Topo-sort optimality metric scores valid tie-break violations with cost > N, ratio < 1.0, stars < 3', () => {
+  // 7a. Small 4-node fixture: A and B are both ready initially (A -> C, B -> D)
+  {
+    const g = {
+      type: 'topo-sort',
+      nodes: [
+        { id: 'a', label: 'A', x: 100, y: 120 },
+        { id: 'b', label: 'B', x: 100, y: 280 },
+        { id: 'c', label: 'C', x: 350, y: 120 },
+        { id: 'd', label: 'D', x: 350, y: 280 },
+      ],
+      edges: [
+        { id: 'e0', from: 'a', to: 'c', weight: 1, capacity: 0, directed: true },
+        { id: 'e1', from: 'b', to: 'd', weight: 1, capacity: 0, directed: true },
+      ],
+    };
+    const solved = solvePuzzle(g);
+    assert.equal(solved.valid, true);
+    assert.deepEqual(solved.solution.order, ['a', 'b', 'c', 'd']);
+    assert.equal(solved.optimalCost, 4);
+
+    const optVal = validateSolution(g, ['a', 'b', 'c', 'd']);
+    assert.equal(optVal.valid, true);
+    assert.equal(optVal.cost, 4);
+    assert.equal(optVal.optimalCost, 4);
+    assert.equal(optVal.ratio, 1);
+    assert.equal(optVal.stars, 3);
+
+    // Valid topological order picking B before A: 1 inversion => cost 5, ratio 4/5 = 0.8 => 1 star
+    const alt = ['b', 'a', 'c', 'd'];
+    assert.equal(isValidTopoOrder(g, alt), true);
+    const subVal = validateSolution(g, alt);
+    assert.equal(subVal.valid, true);
+    assert.equal(subVal.cost, 5);
+    assert.equal(subVal.optimalCost, 4);
+    assert.equal(subVal.ratio, 0.8);
+    assert.ok(subVal.ratio < 1.0);
+    assert.ok(subVal.stars < 3);
+    assert.equal(subVal.stars, 1);
+
+    const hint = getHint(g, alt);
+    assert.equal(hint.suggestion.moveNodeId, 'a');
+    assert.equal(hint.suggestion.beforeNodeId, 'b');
+  }
+
+  // 7b. 10-node fixture verifying 2-star (ratio >= 0.90) vs 1-star (ratio < 0.90) threshold
+  {
+    const nodes = [];
+    const ids = [];
+    for (let i = 0; i < 10; i++) {
+      const lbl = String.fromCharCode(65 + i);
+      const id = lbl.toLowerCase();
+      ids.push(id);
+      nodes.push({ id, label: lbl, x: 80 + i * 60, y: 200 });
+    }
+    // Chain C->D->...->J, while A and B are independent roots
+    const edges = [];
+    for (let i = 2; i < 9; i++) {
+      edges.push({
+        id: `e${i}`,
+        from: ids[i],
+        to: ids[i + 1],
+        weight: 1,
+        capacity: 0,
+        directed: true,
+      });
+    }
+    const g = { type: 'topo-sort', nodes, edges };
+    const solved = solvePuzzle(g);
+    assert.deepEqual(solved.solution.order, ids);
+    assert.equal(solved.optimalCost, 10);
+
+    // Swap A and B (1 inversion): cost = 11, ratio = 10/11 ~= 0.909 >= 0.90 => 2 stars (< 3)
+    const oneInv = ['b', 'a', ...ids.slice(2)];
+    const twoStar = validateSolution(g, oneInv);
+    assert.equal(twoStar.valid, true);
+    assert.equal(twoStar.cost, 11);
+    assert.ok(twoStar.ratio >= 0.9 && twoStar.ratio < 1.0);
+    assert.equal(twoStar.stars, 2);
+
+    // Move C before A and B (2 inversions: (C,A) and (C,B)): cost = 12, ratio = 10/12 ~= 0.833 < 0.90 => 1 star
+    const twoInv = ['c', 'a', 'b', ...ids.slice(3)];
+    assert.equal(isValidTopoOrder(g, twoInv), true);
+    const oneStar = validateSolution(g, twoInv);
+    assert.equal(oneStar.valid, true);
+    assert.equal(oneStar.cost, 12);
+    assert.ok(oneStar.ratio < 0.9);
+    assert.equal(oneStar.stars, 1);
+  }
+
+  // 7c. Generated DAGs across difficulties 1..5
+  let testedAlternates = 0;
+  for (let i = 0; i < 60; i++) {
+    const difficulty = (i % 5) + 1;
+    const g = generatePuzzle('topo-sort', `topo-metric-${i}`, difficulty);
+    const solved = solvePuzzle(g);
+    assert.equal(solved.valid, true);
+    assert.equal(solved.optimalCost, g.nodes.length);
+
+    const optRes = validateSolution(g, solved.solution);
+    assert.equal(optRes.valid, true);
+    assert.equal(optRes.stars, 3);
+    assert.equal(optRes.ratio, 1);
+
+    const { order: altOrder, sawTie } = reverseTieBreakTopoOrder(g);
+    if (sawTie) {
+      testedAlternates++;
+      assert.equal(isValidTopoOrder(g, altOrder), true);
+      assert.notDeepEqual(altOrder, solved.solution.order);
+      const expectedInv = countInversionsRef(altOrder, solved.solution.order);
+      assert.ok(expectedInv > 0, `Expected positive inversions on ${i}`);
+
+      const altRes = validateSolution(g, altOrder);
+      assert.equal(altRes.valid, true);
+      assert.equal(altRes.optimalCost, g.nodes.length);
+      assert.equal(altRes.cost, g.nodes.length + expectedInv);
+      assert.ok(altRes.cost > altRes.optimalCost);
+      assert.ok(altRes.ratio < 1.0);
+      assert.ok(altRes.stars < 3 && altRes.stars >= 1);
+
+      const hint = getHint(g, altOrder);
+      assert.ok(hint.suggestion.moveNodeId && hint.suggestion.beforeNodeId);
+    }
+  }
+  assert.ok(testedAlternates >= 40, `Expected >= 40 generated DAGs with tie choices, got ${testedAlternates}`);
+});
+
+// ---------------------------------------------------------------------------
+// 8. Standalone Max-Flow test: independent bruteForceMinCut + conservation
+// ---------------------------------------------------------------------------
+
+function verifyMaxFlowIndependently(graph, flows, expectedMinCut) {
+  const inFlow = new Map(graph.nodes.map((n) => [n.id, 0]));
+  const outFlow = new Map(graph.nodes.map((n) => [n.id, 0]));
+
+  for (const edge of graph.edges) {
+    const f = flows[edge.id];
+    assert.ok(Number.isFinite(f), `Non-finite flow on edge ${edge.id}`);
+    assert.ok(f >= 0, `Negative flow ${f} on edge ${edge.id}`);
+    assert.ok(f <= edge.capacity, `Edge ${edge.id} flow ${f} > capacity ${edge.capacity}`);
+    outFlow.set(edge.from, outFlow.get(edge.from) + f);
+    inFlow.set(edge.to, inFlow.get(edge.to) + f);
+  }
+
+  for (const node of graph.nodes) {
+    if (node.id === graph.source || node.id === graph.sink) continue;
+    assert.equal(
+      inFlow.get(node.id),
+      outFlow.get(node.id),
+      `Flow conservation violated at intermediate node ${node.id}: in=${inFlow.get(node.id)}, out=${outFlow.get(node.id)}`
+    );
+  }
+
+  const netSourceOut = outFlow.get(graph.source) - inFlow.get(graph.source);
+  const netSinkIn = inFlow.get(graph.sink) - outFlow.get(graph.sink);
+  assert.equal(netSourceOut, expectedMinCut, `Source outflow ${netSourceOut} != min-cut ${expectedMinCut}`);
+  assert.equal(netSinkIn, expectedMinCut, `Sink inflow ${netSinkIn} != min-cut ${expectedMinCut}`);
+}
+
+test('8. Standalone Max-Flow matches independent 2^(n-2) bruteForceMinCut and conservation laws', () => {
+  // 8a. Explicit augmenting-path / residual-backedge fixtures (greedy DFS without backedges fails)
+  const fixtures = [
+    {
+      // Classic 4-node residual-backedge diamond: s->a(10), s->b(10), a->b(1), a->t(10), b->t(10) -> min-cut = 20
+      type: 'max-flow',
+      source: 's',
+      sink: 't',
+      nodes: [
+        { id: 's', label: 'S', x: 80, y: 260 },
+        { id: 'a', label: 'A', x: 350, y: 120 },
+        { id: 'b', label: 'B', x: 350, y: 400 },
+        { id: 't', label: 'T', x: 640, y: 260 },
+      ],
+      edges: [
+        { id: 'e0', from: 's', to: 'a', weight: 1, capacity: 10, directed: true },
+        { id: 'e1', from: 's', to: 'b', weight: 1, capacity: 10, directed: true },
+        { id: 'e2', from: 'a', to: 'b', weight: 1, capacity: 1, directed: true },
+        { id: 'e3', from: 'a', to: 't', weight: 1, capacity: 10, directed: true },
+        { id: 'e4', from: 'b', to: 't', weight: 1, capacity: 10, directed: true },
+      ],
+    },
+    {
+      // Asymmetric 6-node network where greedy s->a->b->t saturates bottleneck a->b (1) unless rerouted
+      type: 'max-flow',
+      source: 's',
+      sink: 't',
+      nodes: [
+        { id: 's', label: 'S', x: 80, y: 260 },
+        { id: 'a', label: 'A', x: 260, y: 120 },
+        { id: 'b', label: 'B', x: 260, y: 400 },
+        { id: 'c', label: 'C', x: 500, y: 120 },
+        { id: 'd', label: 'D', x: 500, y: 400 },
+        { id: 't', label: 'T', x: 700, y: 260 },
+      ],
+      edges: [
+        { id: 'e0', from: 's', to: 'a', weight: 1, capacity: 8, directed: true },
+        { id: 'e1', from: 's', to: 'b', weight: 1, capacity: 7, directed: true },
+        { id: 'e2', from: 'a', to: 'b', weight: 1, capacity: 4, directed: true },
+        { id: 'e3', from: 'a', to: 'c', weight: 1, capacity: 5, directed: true },
+        { id: 'e4', from: 'b', to: 'd', weight: 1, capacity: 9, directed: true },
+        { id: 'e5', from: 'c', to: 'd', weight: 1, capacity: 2, directed: true },
+        { id: 'e6', from: 'c', to: 't', weight: 1, capacity: 4, directed: true },
+        { id: 'e7', from: 'd', to: 't', weight: 1, capacity: 10, directed: true },
+      ],
+    },
+  ];
+
+  for (const g of fixtures) {
+    const cutCount = 1 << (g.nodes.length - 2);
+    assert.equal(cutCount, 2 ** (g.nodes.length - 2));
+    const minCut = bruteForceMinCut(g);
+    const solved = solvePuzzle(g);
+    assert.equal(solved.valid, true);
+    assert.equal(solved.optimalCost, minCut);
+    verifyMaxFlowIndependently(g, solved.solution.flows, minCut);
+    const val = validateSolution(g, solved.solution);
+    assert.equal(val.valid, true);
+    assert.equal(val.cost, minCut);
+    assert.equal(val.stars, 3);
+  }
+
+  // 8b. 50 generated small max-flow graphs (n <= 8 => <= 64 cuts each)
+  let checkedSmall = 0;
+  for (let i = 0; i < 60; i++) {
+    const difficulty = i < 40 ? 1 : 2;
+    const g = generatePuzzle('max-flow', `mf-mincut-${i}`, difficulty);
+    if (g.nodes.length <= 8) {
+      checkedSmall++;
+      const minCut = bruteForceMinCut(g);
+      const solved = solvePuzzle(g);
+      assert.equal(solved.valid, true);
+      assert.equal(solved.optimalCost, minCut, `seed mf-mincut-${i}: solver ${solved.optimalCost} != minCut ${minCut}`);
+      verifyMaxFlowIndependently(g, solved.solution.flows, minCut);
+      const val = validateSolution(g, solved.solution);
+      assert.equal(val.valid, true);
+      assert.equal(val.stars, 3);
+      assert.equal(val.ratio, 1);
+    }
+  }
+  assert.ok(checkedSmall >= 40, `Expected >= 40 small max-flow graphs, got ${checkedSmall}`);
+});
+
+// ---------------------------------------------------------------------------
+// 9. Deterministic local-date daily seed tests (local YYYY-MM-DD vs UTC shift)
+// ---------------------------------------------------------------------------
+
+test('9. Local-date daily seed uses local YYYY-MM-DD near midnight and ignores UTC shift', () => {
+  // Explicit local Dates near start and end of local calendar day
+  const earlyLocal = new Date(2026, 5, 15, 0, 1, 0);
+  const lateLocal = new Date(2026, 5, 15, 23, 59, 59);
+
+  assert.equal(formatLocalDate(earlyLocal), '2026-06-15');
+  assert.equal(formatLocalDate(lateLocal), '2026-06-15');
+  assert.equal(dailySeedForDate(earlyLocal), dailySeedForDate('2026-06-15'));
+  assert.equal(dailySeedForDate(lateLocal), dailySeedForDate('2026-06-15'));
+
+  const dailyStr = getDailyChallenge('2026-06-15');
+  const dailyEarly = getDailyChallenge(earlyLocal);
+  const dailyLate = getDailyChallenge(lateLocal);
+  assert.equal(dailyEarly.date, '2026-06-15');
+  assert.equal(dailyLate.date, '2026-06-15');
+  assert.equal(JSON.stringify(dailyEarly), JSON.stringify(dailyStr));
+  assert.equal(JSON.stringify(dailyLate), JSON.stringify(dailyStr));
+
+  // Deterministic UTC-shifted Date subclass proving local fields (not toISOString) govern daily seed in ANY TZ
+  class UtcShiftedDate extends Date {
+    constructor(localYear, localMonthZeroBased, localDay, fakeIso) {
+      super(localYear, localMonthZeroBased, localDay, 0, 5, 0);
+      this._fakeIso = fakeIso;
+    }
+    toISOString() {
+      return this._fakeIso;
+    }
+  }
+
+  // Case A: Positive UTC offset simulation (local 2026-06-15 00:05 while UTC is still 2026-06-14)
+  const plusOffsetDate = new UtcShiftedDate(2026, 5, 15, '2026-06-14T18:35:00.000Z');
+  assert.equal(plusOffsetDate.toISOString().slice(0, 10), '2026-06-14');
+  assert.equal(formatLocalDate(plusOffsetDate), '2026-06-15');
+  assert.equal(dailySeedForDate(plusOffsetDate), dailySeedForDate('2026-06-15'));
+  assert.notEqual(dailySeedForDate(plusOffsetDate), dailySeedForDate('2026-06-14'));
+  assert.equal(getDailyChallenge(plusOffsetDate).date, '2026-06-15');
+  assert.equal(JSON.stringify(getDailyChallenge(plusOffsetDate)), JSON.stringify(dailyStr));
+
+  // Case B: Negative UTC offset simulation (local 2026-06-15 23:55 while UTC is already 2026-06-16)
+  const minusOffsetDate = new UtcShiftedDate(2026, 5, 15, '2026-06-16T04:55:00.000Z');
+  assert.equal(minusOffsetDate.toISOString().slice(0, 10), '2026-06-16');
+  assert.equal(formatLocalDate(minusOffsetDate), '2026-06-15');
+  assert.equal(dailySeedForDate(minusOffsetDate), dailySeedForDate('2026-06-15'));
+  assert.notEqual(dailySeedForDate(minusOffsetDate), dailySeedForDate('2026-06-16'));
+  assert.equal(getDailyChallenge(minusOffsetDate).date, '2026-06-15');
+
+  // Omitted / empty input defaults to today's local calendar date
+  const todayLocal = formatLocalDate(new Date());
+  assert.equal(dailySeedForDate(), dailySeedForDate(todayLocal));
+  assert.equal(dailySeedForDate(''), dailySeedForDate(todayLocal));
+  assert.equal(getDailyChallenge().date, todayLocal);
+  assert.equal(JSON.stringify(getDailyChallenge()), JSON.stringify(getDailyChallenge(todayLocal)));
+
+  // Invalid Date throws TypeError
+  assert.throws(() => formatLocalDate(new Date('invalid')), TypeError);
 });

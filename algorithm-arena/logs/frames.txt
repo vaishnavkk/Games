@@ -1,0 +1,14 @@
+Algorithm Arena Frame Timing Verification (requestAnimationFrame ~120 frames)
+Timestamp: 2026-12-08T02:58:40.620Z
+
+=== Viewport: desktop-1280x800 ===
+  [Beat the Machine Replay Play] frames=120 counter="5 / 29" | min=16.00ms mean=16.67ms p50=16.70ms p95=17.20ms p99=17.30ms max=17.40ms | >33.4ms=0 >50ms=0
+  [Active MST .is-shaking] frames=120 | min=15.80ms mean=16.66ms p50=16.70ms p95=17.20ms p99=17.40ms max=17.50ms | >33.4ms=0 >50ms=0
+  [Active Path Node Clicks] frames=120 | min=15.80ms mean=16.67ms p50=16.70ms p95=17.20ms p99=17.40ms max=17.50ms | >33.4ms=0 >50ms=0
+
+=== Viewport: mobile-390x844 ===
+  [Beat the Machine Replay Play] frames=120 counter="5 / 29" | min=15.90ms mean=16.67ms p50=16.70ms p95=17.30ms p99=17.40ms max=17.40ms | >33.4ms=0 >50ms=0
+  [Active MST .is-shaking] frames=120 | min=15.80ms mean=16.66ms p50=16.70ms p95=17.30ms p99=17.40ms max=17.90ms | >33.4ms=0 >50ms=0
+  [Active Path Node Clicks] frames=120 | min=15.90ms mean=16.67ms p50=16.70ms p95=17.30ms p99=17.50ms max=17.50ms | >33.4ms=0 >50ms=0
+
+SUMMARY: Frame timing smooth across desktop (1280x800) and mobile (390x844).

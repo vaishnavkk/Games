@@ -6,6 +6,7 @@
 export {
   mulberry32,
   hashSeed,
+  formatLocalDate,
   dailySeedForDate,
   randInt,
   pick,

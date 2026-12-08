@@ -147,7 +147,8 @@ export function createSvgBoard(svgRoot, handlers = {}) {
       const v = nodeMap.get(edge.to);
       if (!u || !v) continue;
 
-      const seg = computeSegment(u, v, Boolean(edge.directed));
+      const isDirected = Boolean(edge.directed || graph.type === 'topo-sort');
+      const seg = computeSegment(u, v, isDirected);
       const g = svgEl('g', {
         class: 'graph-edge',
         'data-edge-id': edge.id,
@@ -179,7 +180,7 @@ export function createSvgBoard(svgRoot, handlers = {}) {
         'stroke-dasharray': `${seg.length.toFixed(1)}`,
         'stroke-dashoffset': '0',
       };
-      if (edge.directed) {
+      if (isDirected) {
         lineAttrs['marker-end'] = 'url(#aa-arrow)';
       }
       const line = svgEl('line', lineAttrs);
