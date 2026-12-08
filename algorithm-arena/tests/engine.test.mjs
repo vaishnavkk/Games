@@ -1,0 +1,859 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  PUZZLE_TYPES,
+  SVG_WIDTH,
+  SVG_HEIGHT,
+  mulberry32,
+  hashSeed,
+  dailySeedForDate,
+  randInt,
+  pick,
+  shuffle,
+  generatePuzzle,
+  solvePuzzle,
+  validateSolution,
+  canWalkEdge,
+  wouldCreateCycle,
+  computeFlowState,
+  computeStars,
+  getHint,
+  getWorlds,
+  getDailyChallenge,
+} from '../engine/index.js';
+
+// ---------------------------------------------------------------------------
+// Independent brute-force reference helpers (5..7 node verification)
+// ---------------------------------------------------------------------------
+
+function bruteForceShortestPath(graph) {
+  const adj = new Map(graph.nodes.map((n) => [n.id, []]));
+  for (const e of graph.edges) {
+    adj.get(e.from).push({ to: e.to, weight: e.weight });
+    if (!e.directed) {
+      adj.get(e.to).push({ to: e.from, weight: e.weight });
+    }
+  }
+
+  let best = Infinity;
+  const visited = new Set([graph.start]);
+
+  function dfs(u, cost) {
+    if (cost >= best) return;
+    if (u === graph.target) {
+      best = cost;
+      return;
+    }
+    for (const { to, weight } of adj.get(u)) {
+      if (!visited.has(to)) {
+        visited.add(to);
+        dfs(to, cost + weight);
+        visited.delete(to);
+      }
+    }
+  }
+
+  dfs(graph.start, 0);
+  return best;
+}
+
+function bruteForceMstCost(graph) {
+  const n = graph.nodes.length;
+  const needed = n - 1;
+  const nodeIndex = new Map(graph.nodes.map((node, i) => [node.id, i]));
+  const edges = graph.edges.map((e) => ({
+    u: nodeIndex.get(e.from),
+    v: nodeIndex.get(e.to),
+    w: e.weight,
+  }));
+
+  let best = Infinity;
+  const parent = new Int32Array(n);
+
+  function isConnectedAndAcyclic(chosen) {
+    for (let i = 0; i < n; i++) parent[i] = i;
+    const find = (x) => {
+      while (parent[x] !== x) {
+        parent[x] = parent[parent[x]];
+        x = parent[x];
+      }
+      return x;
+    };
+    for (const e of chosen) {
+      const ru = find(e.u);
+      const rv = find(e.v);
+      if (ru === rv) return false;
+      parent[ru] = rv;
+    }
+    const root = find(0);
+    for (let i = 1; i < n; i++) {
+      if (find(i) !== root) return false;
+    }
+    return true;
+  }
+
+  const chosen = [];
+  function backtrack(idx, sum) {
+    if (sum >= best) return;
+    if (chosen.length === needed) {
+      if (isConnectedAndAcyclic(chosen)) {
+        best = sum;
+      }
+      return;
+    }
+    if (edges.length - idx < needed - chosen.length) return;
+
+    chosen.push(edges[idx]);
+    backtrack(idx + 1, sum + edges[idx].w);
+    chosen.pop();
+
+    backtrack(idx + 1, sum);
+  }
+
+  backtrack(0, 0);
+  return best;
+}
+
+function bruteForceHasValidTopoOrder(graph) {
+  const n = graph.nodes.length;
+  const ids = graph.nodes.map((node) => node.id);
+  const pos = new Map();
+  const used = new Array(n).fill(false);
+  const prereqs = new Map(ids.map((id) => [id, []]));
+  for (const e of graph.edges) {
+    prereqs.get(e.to).push(e.from);
+  }
+
+  const order = [];
+  function search() {
+    if (order.length === n) return true;
+    for (let i = 0; i < n; i++) {
+      if (used[i]) continue;
+      const id = ids[i];
+      const ok = prereqs.get(id).every((p) => pos.has(p));
+      if (!ok) continue;
+      used[i] = true;
+      pos.set(id, order.length);
+      order.push(id);
+      if (search()) return true;
+      order.pop();
+      pos.delete(id);
+      used[i] = false;
+    }
+    return false;
+  }
+  return search();
+}
+
+function isValidTopoOrder(graph, order) {
+  if (!Array.isArray(order) || order.length !== graph.nodes.length) return false;
+  const pos = new Map();
+  for (let i = 0; i < order.length; i++) {
+    if (pos.has(order[i])) return false;
+    pos.set(order[i], i);
+  }
+  for (const node of graph.nodes) {
+    if (!pos.has(node.id)) return false;
+  }
+  for (const e of graph.edges) {
+    if (pos.get(e.from) >= pos.get(e.to)) return false;
+  }
+  return true;
+}
+
+/**
+ * Independent Max-Flow reference via Max-Flow Min-Cut Theorem:
+ * enumerates all 2^(n-2) s-t cuts on small graphs.
+ */
+function bruteForceMinCut(graph) {
+  const internal = graph.nodes
+    .map((n) => n.id)
+    .filter((id) => id !== graph.source && id !== graph.sink);
+  const k = internal.length;
+  const totalMasks = 1 << k;
+  let minCut = Infinity;
+
+  for (let mask = 0; mask < totalMasks; mask++) {
+    const inS = new Set([graph.source]);
+    for (let bit = 0; bit < k; bit++) {
+      if (mask & (1 << bit)) inS.add(internal[bit]);
+    }
+    let cutCap = 0;
+    for (const e of graph.edges) {
+      const uIn = inS.has(e.from);
+      const vIn = inS.has(e.to);
+      if (e.directed) {
+        if (uIn && !vIn) cutCap += e.capacity;
+      } else if (uIn !== vIn) {
+        cutCap += e.capacity;
+      }
+    }
+    if (cutCap < minCut) minCut = cutCap;
+  }
+  return minCut;
+}
+
+function isConnectedUndirected(graph) {
+  if (graph.nodes.length === 0) return true;
+  const adj = new Map(graph.nodes.map((n) => [n.id, []]));
+  for (const e of graph.edges) {
+    adj.get(e.from).push(e.to);
+    adj.get(e.to).push(e.from);
+  }
+  const seen = new Set([graph.nodes[0].id]);
+  const q = [graph.nodes[0].id];
+  while (q.length > 0) {
+    const u = q.shift();
+    for (const v of adj.get(u)) {
+      if (!seen.has(v)) {
+        seen.add(v);
+        q.push(v);
+      }
+    }
+  }
+  return seen.size === graph.nodes.length;
+}
+
+function isDirectedAcyclic(graph) {
+  const inDeg = new Map(graph.nodes.map((n) => [n.id, 0]));
+  const adj = new Map(graph.nodes.map((n) => [n.id, []]));
+  for (const e of graph.edges) {
+    adj.get(e.from).push(e.to);
+    inDeg.set(e.to, inDeg.get(e.to) + 1);
+  }
+  const q = [];
+  for (const [id, d] of inDeg) {
+    if (d === 0) q.push(id);
+  }
+  let count = 0;
+  while (q.length > 0) {
+    const u = q.shift();
+    count++;
+    for (const v of adj.get(u)) {
+      const nd = inDeg.get(v) - 1;
+      inDeg.set(v, nd);
+      if (nd === 0) q.push(v);
+    }
+  }
+  return count === graph.nodes.length;
+}
+
+function isReachable(graph, fromId, toId) {
+  const adj = new Map(graph.nodes.map((n) => [n.id, []]));
+  for (const e of graph.edges) {
+    adj.get(e.from).push(e.to);
+    if (!e.directed) adj.get(e.to).push(e.from);
+  }
+  const seen = new Set([fromId]);
+  const q = [fromId];
+  while (q.length > 0) {
+    const u = q.shift();
+    if (u === toId) return true;
+    for (const v of adj.get(u)) {
+      if (!seen.has(v)) {
+        seen.add(v);
+        q.push(v);
+      }
+    }
+  }
+  return false;
+}
+
+function chiSquared(counts, expected) {
+  let sum = 0;
+  for (const c of counts) {
+    const diff = c - expected;
+    sum += (diff * diff) / expected;
+  }
+  return sum;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Structural validity across >200 seeds per puzzle type (220 x 4 = 880)
+// ---------------------------------------------------------------------------
+
+test('1. Pure JS environment & structural validity over 220 seeds per puzzle type (880 puzzles)', () => {
+  assert.equal(typeof globalThis.window, 'undefined');
+  assert.equal(typeof globalThis.document, 'undefined');
+  assert.equal(typeof globalThis.localStorage, 'undefined');
+  assert.deepEqual(PUZZLE_TYPES, ['shortest-path', 'mst', 'topo-sort', 'max-flow']);
+
+  const SEEDS_PER_TYPE = 220;
+
+  for (const type of PUZZLE_TYPES) {
+    for (let i = 0; i < SEEDS_PER_TYPE; i++) {
+      const difficulty = (i % 5) + 1;
+      const seed = i % 2 === 0 ? 10000 + i * 37 : `seed-${type}-${i}`;
+      const graph = generatePuzzle(type, seed, difficulty);
+
+      assert.equal(graph.type, type);
+      assert.equal(graph.difficulty, difficulty);
+      assert.equal(graph.width, SVG_WIDTH);
+      assert.equal(graph.height, SVG_HEIGHT);
+      assert.ok(
+        graph.nodes.length >= 5 && graph.nodes.length <= 14,
+        `${type} seed=${seed} node count ${graph.nodes.length} out of [5..14]`
+      );
+
+      // Unique node IDs, valid SVG coordinates, non-overlapping placement
+      const nodeIds = new Set();
+      for (let a = 0; a < graph.nodes.length; a++) {
+        const node = graph.nodes[a];
+        assert.ok(typeof node.id === 'string' && node.id.length > 0);
+        assert.ok(!nodeIds.has(node.id), `Duplicate node id ${node.id}`);
+        nodeIds.add(node.id);
+        assert.ok(node.x >= 0 && node.x <= SVG_WIDTH, `Node x=${node.x} out of SVG bounds`);
+        assert.ok(node.y >= 0 && node.y <= SVG_HEIGHT, `Node y=${node.y} out of SVG bounds`);
+
+        for (let b = a + 1; b < graph.nodes.length; b++) {
+          const other = graph.nodes[b];
+          const d = Math.hypot(node.x - other.x, node.y - other.y);
+          assert.ok(
+            d >= 36,
+            `${type} seed=${seed} nodes ${node.id} & ${other.id} overlap/too close (d=${d.toFixed(1)})`
+          );
+        }
+      }
+
+      // Unique edge IDs, valid endpoints, no self-loops, valid weights/capacities
+      const edgeIds = new Set();
+      for (const edge of graph.edges) {
+        assert.ok(typeof edge.id === 'string' && !edgeIds.has(edge.id));
+        edgeIds.add(edge.id);
+        assert.ok(nodeIds.has(edge.from), `Missing edge.from ${edge.from}`);
+        assert.ok(nodeIds.has(edge.to), `Missing edge.to ${edge.to}`);
+        assert.notEqual(edge.from, edge.to, 'Self-loop generated');
+        assert.ok(Number.isFinite(edge.weight) && edge.weight >= 1);
+      }
+
+      // Type-specific structural guarantees + solver/validator round-trip
+      if (type === 'shortest-path') {
+        assert.ok(nodeIds.has(graph.start));
+        assert.ok(nodeIds.has(graph.target));
+        assert.notEqual(graph.start, graph.target);
+        assert.ok(graph.edges.every((e) => e.directed === false));
+        assert.ok(isReachable(graph, graph.start, graph.target), 'Target not reachable from start');
+      } else if (type === 'mst') {
+        assert.ok(graph.edges.every((e) => e.directed === false));
+        assert.ok(isConnectedUndirected(graph), 'MST graph is not connected');
+        assert.ok(graph.edges.length >= graph.nodes.length);
+      } else if (type === 'topo-sort') {
+        assert.ok(graph.edges.every((e) => e.directed === true));
+        assert.ok(isDirectedAcyclic(graph), 'Topo-sort graph contains a cycle');
+        assert.equal(
+          isValidTopoOrder(graph, graph.nodes.map((n) => n.id)),
+          false,
+          'Topo-sort initial node array should not already be a valid topological order'
+        );
+      } else if (type === 'max-flow') {
+        assert.ok(nodeIds.has(graph.source));
+        assert.ok(nodeIds.has(graph.sink));
+        assert.notEqual(graph.source, graph.sink);
+        assert.ok(graph.edges.every((e) => e.directed === true && e.capacity >= 1));
+        assert.ok(isReachable(graph, graph.source, graph.sink), 'Sink not reachable from source');
+      }
+
+      const solved = solvePuzzle(graph);
+      assert.equal(solved.valid, true, `Solver failed on ${type} seed=${seed}`);
+      assert.ok(Array.isArray(solved.steps) && solved.steps.length >= 2);
+      for (let s = 0; s < solved.steps.length; s++) {
+        assert.equal(solved.steps[s].index, s);
+        assert.ok(
+          typeof solved.steps[s].caption === 'string' && solved.steps[s].caption.trim().length > 0,
+          'Step missing human caption'
+        );
+      }
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 2. Solvers match independent brute-force references on small graphs (5..7 nodes)
+// ---------------------------------------------------------------------------
+
+test('2. Solvers match independent brute-force references on 5..7 node graphs across all 4 types', () => {
+  const TRIALS = 40;
+
+  for (let i = 0; i < TRIALS; i++) {
+    // Difficulty 1 yields 5..6 nodes; also mix difficulty 2 and verify <= 7 nodes
+    const difficulty = i < 30 ? 1 : 2;
+    const seed = `bf-check-${i}`;
+
+    // 2a. Shortest Path (Dijkstra vs DFS all simple paths)
+    {
+      const g = generatePuzzle('shortest-path', seed, difficulty);
+      if (g.nodes.length <= 7) {
+        const solved = solvePuzzle(g);
+        const expectedCost = bruteForceShortestPath(g);
+        assert.equal(solved.valid, true);
+        assert.equal(solved.optimalCost, expectedCost);
+        const check = validateSolution(g, solved.solution);
+        assert.equal(check.cost, expectedCost);
+      }
+    }
+
+    // 2b. MST (Kruskal vs all (n-1)-edge spanning trees)
+    {
+      const g = generatePuzzle('mst', seed, difficulty);
+      if (g.nodes.length <= 7) {
+        const solved = solvePuzzle(g);
+        const expectedCost = bruteForceMstCost(g);
+        assert.equal(solved.valid, true);
+        assert.equal(solved.optimalCost, expectedCost);
+        const check = validateSolution(g, solved.solution);
+        assert.equal(check.cost, expectedCost);
+      }
+    }
+
+    // 2c. Topo-Sort (Kahn vs backtracking permutation existence + validity)
+    {
+      const g = generatePuzzle('topo-sort', seed, difficulty);
+      if (g.nodes.length <= 7) {
+        const solved = solvePuzzle(g);
+        assert.equal(solved.valid, true);
+        assert.equal(bruteForceHasValidTopoOrder(g), true);
+        assert.equal(isValidTopoOrder(g, solved.solution.order), true);
+        assert.equal(solved.optimalCost, g.nodes.length);
+      }
+    }
+
+    // 2d. Max-Flow (Edmonds-Karp vs brute-force Min-Cut over all 2^(n-2) cuts)
+    {
+      const g = generatePuzzle('max-flow', seed, difficulty);
+      if (g.nodes.length <= 7) {
+        const solved = solvePuzzle(g);
+        const expectedMaxFlow = bruteForceMinCut(g);
+        assert.equal(solved.valid, true);
+        assert.equal(solved.optimalCost, expectedMaxFlow);
+        const flowState = computeFlowState(g, solved.solution.flows);
+        assert.equal(flowState.valid, true);
+        assert.equal(flowState.totalFlow, expectedMaxFlow);
+      }
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 3. validateSolution accepts all solver outputs (ratio=1, stars=3) and rejects invalid moves
+// ---------------------------------------------------------------------------
+
+test('3a. validateSolution accepts every solver output with valid=true, ratio=1.0, stars=3', () => {
+  for (const type of PUZZLE_TYPES) {
+    for (let i = 0; i < 220; i++) {
+      const difficulty = (i % 5) + 1;
+      const g = generatePuzzle(type, 5000 + i, difficulty);
+      const solved = solvePuzzle(g);
+      const res = validateSolution(g, solved.solution);
+      assert.equal(res.valid, true, `${type} i=${i} rejected: ${res.reason}`);
+      assert.equal(res.ratio, 1);
+      assert.equal(res.stars, 3);
+      assert.equal(res.cost, solved.optimalCost);
+      assert.equal(res.optimalCost, solved.optimalCost);
+    }
+  }
+});
+
+test('3b. validateSolution rejects invalid moves across all 4 puzzle types', () => {
+  // Shortest-path invalid cases
+  {
+    const g = {
+      type: 'shortest-path',
+      start: 'a',
+      target: 'd',
+      nodes: [
+        { id: 'a', label: 'A', x: 100, y: 200 },
+        { id: 'b', label: 'B', x: 300, y: 100 },
+        { id: 'c', label: 'C', x: 300, y: 300 },
+        { id: 'd', label: 'D', x: 500, y: 200 },
+      ],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b', weight: 5, capacity: 0, directed: false },
+        { id: 'e1', from: 'b', to: 'd', weight: 5, capacity: 0, directed: false },
+        { id: 'e2', from: 'a', to: 'c', weight: 6, capacity: 0, directed: false },
+        { id: 'e3', from: 'c', to: 'd', weight: 5, capacity: 0, directed: false },
+        { id: 'e4', from: 'b', to: 'c', weight: 1, capacity: 0, directed: false },
+      ],
+    };
+    // Broken path (a -> d directly has no edge)
+    assert.equal(validateSolution(g, ['a', 'd']).valid, false);
+    assert.equal(validateSolution(g, ['a', 'd']).stars, 0);
+    // Wrong start / wrong end
+    assert.equal(validateSolution(g, ['b', 'd']).valid, false);
+    assert.equal(validateSolution(g, ['a', 'b']).valid, false);
+    // Empty / revisited node (cycle)
+    assert.equal(validateSolution(g, []).valid, false);
+    assert.equal(validateSolution(g, ['a', 'b', 'c', 'b', 'd']).valid, false);
+    // Suboptimal path: a->c->d = 11 vs optimal a->b->d = 10 -> ratio = 10/11 >= 0.9 -> 2 stars!
+    const twoStar = validateSolution(g, ['a', 'c', 'd']);
+    assert.equal(twoStar.valid, true);
+    assert.equal(twoStar.stars, 2);
+    assert.ok(twoStar.ratio >= 0.9 && twoStar.ratio < 1);
+    // Worse path: a->b->c->d = 5+1+5 = 11 (Wait: make weight 20 for 1 star)
+    g.edges[2].weight = 20; // a->c->d = 25, opt = 10, ratio = 0.4 -> 1 star
+    const oneStar = validateSolution(g, ['a', 'c', 'd']);
+    assert.equal(oneStar.valid, true);
+    assert.equal(oneStar.stars, 1);
+    assert.ok(oneStar.ratio < 0.9 && oneStar.ratio > 0);
+  }
+
+  // MST invalid cases
+  {
+    const g = {
+      type: 'mst',
+      nodes: [
+        { id: 'a', label: 'A', x: 100, y: 100 },
+        { id: 'b', label: 'B', x: 300, y: 100 },
+        { id: 'c', label: 'C', x: 300, y: 300 },
+        { id: 'd', label: 'D', x: 100, y: 300 },
+      ],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b', weight: 3, capacity: 0, directed: false },
+        { id: 'e1', from: 'b', to: 'c', weight: 3, capacity: 0, directed: false },
+        { id: 'e2', from: 'c', to: 'd', weight: 4, capacity: 0, directed: false },
+        { id: 'e3', from: 'a', to: 'c', weight: 4, capacity: 0, directed: false },
+        { id: 'e4', from: 'a', to: 'd', weight: 10, capacity: 0, directed: false },
+      ],
+    };
+    // Cycle (a-b, b-c, a-c)
+    assert.equal(validateSolution(g, ['e0', 'e1', 'e3']).valid, false);
+    // Under-spanning (only 2 edges)
+    assert.equal(validateSolution(g, ['e0', 'e1']).valid, false);
+    // Duplicate / unknown edge
+    assert.equal(validateSolution(g, ['e0', 'e0', 'e1']).valid, false);
+    assert.equal(validateSolution(g, ['e0', 'e1', 'nope']).valid, false);
+    // Suboptimal spanning tree: e0(3) + e1(3) + e4(10) = 16 vs opt 10 -> 1 star
+    const oneStar = validateSolution(g, ['e0', 'e1', 'e4']);
+    assert.equal(oneStar.valid, true);
+    assert.equal(oneStar.stars, 1);
+    // Suboptimal 2 stars: e0(3) + e2(4) + e3(4) = 11 vs opt 10 -> ratio 10/11 >= 0.9 -> 2 stars
+    const twoStar = validateSolution(g, ['e0', 'e2', 'e3']);
+    assert.equal(twoStar.valid, true);
+    assert.equal(twoStar.stars, 2);
+  }
+
+  // Topo-sort invalid cases
+  {
+    const g = generatePuzzle('topo-sort', 123, 1);
+    const solved = solvePuzzle(g);
+    const validOrder = solved.solution.order;
+    // Reversed dependency
+    const reversed = validOrder.slice().reverse();
+    assert.equal(validateSolution(g, reversed).valid, false);
+    assert.equal(validateSolution(g, reversed).stars, 0);
+    // Missing node
+    assert.equal(validateSolution(g, validOrder.slice(0, -1)).valid, false);
+    // Duplicate node
+    assert.equal(validateSolution(g, [validOrder[0], ...validOrder.slice(0, -1)]).valid, false);
+    // Unknown node
+    assert.equal(validateSolution(g, [...validOrder.slice(0, -1), 'unknown']).valid, false);
+    // Initial nodes array (guaranteed invalid)
+    assert.equal(validateSolution(g, g.nodes.map((n) => n.id)).valid, false);
+  }
+
+  // Max-flow invalid cases
+  {
+    const g = {
+      type: 'max-flow',
+      source: 's',
+      sink: 't',
+      nodes: [
+        { id: 's', label: 'S', x: 100, y: 200 },
+        { id: 'm', label: 'M', x: 300, y: 200 },
+        { id: 't', label: 'T', x: 500, y: 200 },
+      ],
+      edges: [
+        { id: 'e0', from: 's', to: 'm', weight: 1, capacity: 10, directed: true },
+        { id: 'e1', from: 'm', to: 't', weight: 1, capacity: 10, directed: true },
+      ],
+    };
+    // Over-capacity
+    assert.equal(validateSolution(g, { e0: 11, e1: 11 }).valid, false);
+    // Unbalanced intermediate node
+    assert.equal(validateSolution(g, { e0: 5, e1: 3 }).valid, false);
+    // Negative flow
+    assert.equal(validateSolution(g, { e0: -1, e1: -1 }).valid, false);
+    // Zero flow when optimal > 0
+    assert.equal(validateSolution(g, { e0: 0, e1: 0 }).valid, false);
+    // Unknown edge
+    assert.equal(validateSolution(g, { e0: 5, e1: 5, bad: 1 }).valid, false);
+    // Suboptimal 2 stars (flow 9 / 10 = 0.9)
+    const twoStar = validateSolution(g, new Map([['e0', 9], ['e1', 9]]));
+    assert.equal(twoStar.valid, true);
+    assert.equal(twoStar.stars, 2);
+    // Suboptimal 1 star (flow 5 / 10 = 0.5)
+    const oneStar = validateSolution(g, { flows: { e0: 5, e1: 5 } });
+    assert.equal(oneStar.valid, true);
+    assert.equal(oneStar.stars, 1);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 4. Determinism: same seed produces byte-identical puzzle JSON
+// ---------------------------------------------------------------------------
+
+test('4. Same seed deterministically produces byte-identical puzzle & solver JSON', () => {
+  const seeds = [0, 1, 42, 999999, 'alpha', '2026-12-08', 'daily-determinism'];
+  for (const type of PUZZLE_TYPES) {
+    for (const seed of seeds) {
+      for (const difficulty of [1, 3, 5]) {
+        const g1 = generatePuzzle(type, seed, difficulty);
+        const g2 = generatePuzzle(type, seed, difficulty);
+        assert.equal(JSON.stringify(g1), JSON.stringify(g2));
+
+        const s1 = solvePuzzle(g1);
+        const s2 = solvePuzzle(g2);
+        assert.equal(JSON.stringify(s1), JSON.stringify(s2));
+      }
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 5. Seed / daily seed distribution check (chi-squared & bucket spread)
+// ---------------------------------------------------------------------------
+
+test('5. Seed, daily seed, type, difficulty, and cost distribution are not clustered', () => {
+  // 5a. PRNG uniformity across 10 buckets (10,000 samples)
+  {
+    const rng = mulberry32('distribution-check');
+    const buckets = new Array(10).fill(0);
+    const N = 10000;
+    for (let i = 0; i < N; i++) {
+      const idx = Math.min(9, Math.floor(rng() * 10));
+      buckets[idx]++;
+    }
+    const chi2 = chiSquared(buckets, N / 10);
+    // df = 9, p < 0.001 critical value is 27.88
+    assert.ok(chi2 < 27.88, `mulberry32 chi2=${chi2.toFixed(2)} indicates clustering`);
+  }
+
+  // 5b. Daily seed hash uniformity + type/difficulty/cost spread across 365 days of 2026
+  const seedBuckets = new Array(10).fill(0);
+  const typeCounts = new Map(PUZZLE_TYPES.map((t) => [t, 0]));
+  const diffCounts = new Array(5).fill(0);
+  const costsByType = new Map(PUZZLE_TYPES.map((t) => [t, []]));
+
+  const start = new Date('2026-01-01T00:00:00Z');
+  const DAYS = 365;
+  for (let d = 0; d < DAYS; d++) {
+    const dt = new Date(start.getTime() + d * 86400_000);
+    const yyyyMmDd = dt.toISOString().slice(0, 10);
+    const seed = dailySeedForDate(yyyyMmDd);
+    assert.equal(seed, dailySeedForDate(dt));
+
+    const b = Math.min(9, Math.floor((seed / 4294967296) * 10));
+    seedBuckets[b]++;
+
+    const daily = getDailyChallenge(yyyyMmDd);
+    typeCounts.set(daily.type, typeCounts.get(daily.type) + 1);
+    diffCounts[daily.difficulty - 1]++;
+    const solved = solvePuzzle(daily.graph);
+    costsByType.get(daily.type).push(solved.optimalCost);
+  }
+
+  // Seed hash buckets chi-squared (df=9, crit p=0.001 is 27.88)
+  const seedChi2 = chiSquared(seedBuckets, DAYS / 10);
+  assert.ok(seedChi2 < 27.88, `Daily seed hash chi2=${seedChi2.toFixed(2)} clustered: [${seedBuckets}]`);
+
+  // Puzzle types across 365 days (4 buckets, df=3, crit p=0.001 is 16.27)
+  const tArr = Array.from(typeCounts.values());
+  const typeChi2 = chiSquared(tArr, DAYS / 4);
+  assert.ok(typeChi2 < 16.27, `Daily type chi2=${typeChi2.toFixed(2)} skewed: [${tArr}]`);
+
+  // Difficulties across 365 days (5 buckets, df=4, crit p=0.001 is 18.47)
+  const diffChi2 = chiSquared(diffCounts, DAYS / 5);
+  assert.ok(diffChi2 < 18.47, `Daily difficulty chi2=${diffChi2.toFixed(2)} skewed: [${diffCounts}]`);
+
+  // Optimal costs should vary meaningfully across each puzzle type
+  for (const type of PUZZLE_TYPES) {
+    const uniqueCosts = new Set(costsByType.get(type));
+    assert.ok(
+      uniqueCosts.size >= 5,
+      `Expected >= 5 distinct optimal costs for ${type}, got ${uniqueCosts.size}`
+    );
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6. All helper rules & campaign functions
+// ---------------------------------------------------------------------------
+
+test('6a. rng helpers: hashSeed, randInt, pick, shuffle', () => {
+  assert.notEqual(hashSeed('2026-01-01'), hashSeed('2026-01-02'));
+  assert.equal(hashSeed('abc'), hashSeed('abc'));
+  const rng = mulberry32(77);
+  for (let i = 0; i < 100; i++) {
+    const v = randInt(rng, 3, 7);
+    assert.ok(Number.isInteger(v) && v >= 3 && v <= 7);
+  }
+  assert.throws(() => randInt(rng, 5, 2), RangeError);
+  assert.throws(() => pick(rng, []), RangeError);
+  const src = [1, 2, 3, 4, 5];
+  const sh = shuffle(rng, src);
+  assert.deepEqual(src, [1, 2, 3, 4, 5]);
+  assert.deepEqual(sh.slice().sort((a, b) => a - b), src);
+});
+
+test('6b. canWalkEdge enforces start, adjacency, directionality, simple path, and target stop', () => {
+  const undirected = {
+    start: 'n0',
+    target: 'n2',
+    nodes: [{ id: 'n0' }, { id: 'n1' }, { id: 'n2' }, { id: 'n3' }],
+    edges: [
+      { id: 'e0', from: 'n0', to: 'n1', directed: false },
+      { id: 'e1', from: 'n1', to: 'n2', directed: false },
+      { id: 'e2', from: 'n2', to: 'n3', directed: false },
+    ],
+  };
+
+  assert.equal(canWalkEdge(undirected, [], 'n0'), true);
+  assert.equal(canWalkEdge(undirected, [], 'n1'), false);
+  assert.equal(canWalkEdge(undirected, ['n0'], 'n1'), true);
+  assert.equal(canWalkEdge(undirected, ['n0'], 'n2'), false);
+  assert.equal(canWalkEdge(undirected, ['n0', 'n1'], 'n0'), false); // no revisit
+  assert.equal(canWalkEdge(undirected, ['n0', 'n1'], 'n2'), true);
+  assert.equal(canWalkEdge(undirected, ['n0', 'n1', 'n2'], 'n3'), false); // past target
+  assert.equal(canWalkEdge(undirected, ['n0'], 'unknown'), false);
+
+  const directed = {
+    start: 'n0',
+    target: 'n1',
+    nodes: [{ id: 'n0' }, { id: 'n1' }],
+    edges: [{ id: 'e0', from: 'n1', to: 'n0', directed: true }],
+  };
+  assert.equal(canWalkEdge(directed, ['n0'], 'n1'), false);
+});
+
+test('6c. wouldCreateCycle detects tree cycles accurately', () => {
+  const g = {
+    nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],
+    edges: [
+      { id: 'e0', from: 'a', to: 'b' },
+      { id: 'e1', from: 'b', to: 'c' },
+      { id: 'e2', from: 'a', to: 'c' },
+      { id: 'e3', from: 'c', to: 'd' },
+      { id: 'e4', from: 'a', to: 'a' },
+    ],
+  };
+
+  assert.equal(wouldCreateCycle(g, [], 'e0'), false);
+  assert.equal(wouldCreateCycle(g, ['e0'], 'e1'), false);
+  assert.equal(wouldCreateCycle(g, ['e0', 'e1'], 'e2'), true);
+  assert.equal(wouldCreateCycle(g, ['e0', 'e1'], 'e3'), false);
+  assert.equal(wouldCreateCycle(g, ['e0', 'e1'], 'e4'), true); // self-loop
+  assert.equal(wouldCreateCycle(g, ['e0', 'e1'], 'missing'), false);
+});
+
+test('6d. computeFlowState & computeStars cover saturation, balance, and star thresholds', () => {
+  const g = {
+    source: 's',
+    sink: 't',
+    nodes: [
+      { id: 's', label: 'S' },
+      { id: 'u', label: 'U' },
+      { id: 't', label: 'T' },
+    ],
+    edges: [
+      { id: 'e0', from: 's', to: 'u', capacity: 5 },
+      { id: 'e1', from: 'u', to: 't', capacity: 8 },
+    ],
+  };
+
+  const valid = computeFlowState(g, { e0: 5, e1: 5 });
+  assert.equal(valid.valid, true);
+  assert.equal(valid.totalFlow, 5);
+  assert.equal(valid.sourceOutFlow, 5);
+  assert.equal(valid.sinkInFlow, 5);
+  assert.equal(valid.edgeStates.e0.saturated, true);
+  assert.equal(valid.edgeStates.e1.saturated, false);
+  assert.equal(valid.nodeStates.u.balanced, true);
+  assert.deepEqual(valid.violations, []);
+
+  const over = computeFlowState(g, { e0: 6, e1: 6 });
+  assert.equal(over.valid, false);
+  assert.equal(over.edgeStates.e0.overCapacity, true);
+  assert.ok(over.violations.some((v) => v.kind === 'over-capacity'));
+
+  const unbal = computeFlowState(g, { e0: 4, e1: 2 });
+  assert.equal(unbal.valid, false);
+  assert.equal(unbal.nodeStates.u.balanced, false);
+  assert.ok(unbal.violations.some((v) => v.kind === 'unbalanced-node'));
+
+  // computeStars boundary checks
+  assert.equal(computeStars(false, 1), 0);
+  assert.equal(computeStars(false, 0.95), 0);
+  assert.equal(computeStars(true, 1), 3);
+  assert.equal(computeStars(true, 0.9), 2);
+  assert.equal(computeStars(true, 0.99), 2);
+  assert.equal(computeStars(true, 0.8999), 1);
+  assert.equal(computeStars(true, 0), 1);
+});
+
+test('6e. getHint works across initial, partial, invalid, and solved states for all 4 types', () => {
+  for (const type of PUZZLE_TYPES) {
+    const g = generatePuzzle(type, `hint-${type}`, 2);
+    const solved = solvePuzzle(g);
+
+    const hEmpty = getHint(g, undefined);
+    assert.ok(typeof hEmpty.caption === 'string' && hEmpty.caption.length > 0);
+    assert.ok(Array.isArray(hEmpty.highlightNodes));
+    assert.ok(Array.isArray(hEmpty.highlightEdges));
+    assert.ok(typeof hEmpty.suggestion === 'object');
+
+    const hSolved = getHint(g, solved.solution);
+    assert.ok(typeof hSolved.caption === 'string' && hSolved.caption.length > 0);
+  }
+
+  // Partial states
+  const sp = generatePuzzle('shortest-path', 'hint-sp', 2);
+  const spHint = getHint(sp, [sp.start]);
+  assert.ok(spHint.suggestion.nextNodeId);
+
+  const mst = generatePuzzle('mst', 'hint-mst', 2);
+  const mstHint = getHint(mst, [solvePuzzle(mst).solution.selectedEdgeIds[0]]);
+  assert.ok(mstHint.suggestion.edgeId);
+
+  const topo = generatePuzzle('topo-sort', 'hint-topo', 2);
+  const topoOrder = solvePuzzle(topo).solution.order;
+  const badTopoHint = getHint(topo, [topoOrder[topoOrder.length - 1], topoOrder[0]]);
+  assert.ok(badTopoHint.suggestion.moveNodeId || badTopoHint.suggestion.nextNodeId);
+
+  const mf = generatePuzzle('max-flow', 'hint-mf', 2);
+  const mfBadHint = getHint(mf, { [mf.edges[0].id]: mf.edges[0].capacity + 5 });
+  assert.ok(mfBadHint.suggestion.fixViolation);
+});
+
+test('6f. getWorlds (4x5 = 20 levels) & getDailyChallenge produce valid, solvable puzzles', () => {
+  const worlds = getWorlds();
+  assert.equal(worlds.length, 4);
+  const seenSeeds = new Set();
+
+  for (let w = 0; w < worlds.length; w++) {
+    const world = worlds[w];
+    assert.equal(world.worldNumber, w + 1);
+    assert.equal(world.levels.length, 5);
+    for (let l = 0; l < world.levels.length; l++) {
+      const lvl = world.levels[l];
+      assert.equal(lvl.levelNumber, l + 1);
+      assert.equal(lvl.difficulty, l + 1);
+      assert.equal(lvl.type, world.type);
+      assert.ok(!seenSeeds.has(`${lvl.type}:${lvl.seed}`));
+      seenSeeds.add(`${lvl.type}:${lvl.seed}`);
+
+      const g = generatePuzzle(lvl.type, lvl.seed, lvl.difficulty);
+      const solved = solvePuzzle(g);
+      assert.equal(solved.valid, true);
+      const val = validateSolution(g, solved.solution);
+      assert.equal(val.valid, true);
+      assert.equal(val.stars, 3);
+    }
+  }
+
+  const d1 = getDailyChallenge('2026-12-08');
+  const d2 = getDailyChallenge(new Date('2026-12-08T15:30:00Z'));
+  const d3 = getDailyChallenge('2026-12-09');
+  assert.equal(JSON.stringify(d1), JSON.stringify(d2));
+  assert.notEqual(d1.seed, d3.seed);
+  assert.equal(validateSolution(d1.graph, solvePuzzle(d1.graph).solution).stars, 3);
+});
