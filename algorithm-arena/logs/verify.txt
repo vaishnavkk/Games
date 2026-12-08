@@ -1,0 +1,37 @@
+Algorithm Arena Playwright Verification
+URL: http://127.0.0.1:50591/algorithm-arena/
+Chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
+Timestamp: 2026-12-08T02:41:14.751Z
+
+=== Desktop 1280x800 Suite (4 types x 3 seeds = 12 runs) ===
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-shortest-path-optimal.png
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-replay.png
+PASS [desktop][shortest-path][seed=1017,diff=1]: optimal=3★, replay=15 steps ("Initialize Dijkstra at start A (distance 0); all..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][shortest-path][seed=202,diff=2]: optimal=3★, replay=21 steps ("Initialize Dijkstra at start A (distance 0); all..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][shortest-path][seed=303,diff=3]: optimal=3★, replay=29 steps ("Initialize Dijkstra at start A (distance 0); all..."), wrong-solution rejected, layout=1280/1280px
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-mst-optimal.png
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-mst-cycle-reject.png
+PASS [desktop][mst][seed=1117,diff=1]: optimal=3★, replay=7 steps ("Sort 10 edges by ascending weight for Kruskal's ..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][mst][seed=202,diff=2]: optimal=3★, replay=9 steps ("Sort 12 edges by ascending weight for Kruskal's ..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][mst][seed=303,diff=3]: optimal=3★, replay=15 steps ("Sort 19 edges by ascending weight for Kruskal's ..."), wrong-solution rejected, layout=1280/1280px
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-topo-sort-optimal.png
+PASS [desktop][topo-sort][seed=1217,diff=1]: optimal=3★, replay=14 steps ("Compute in-degrees; Kahn's ready queue begins wi..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][topo-sort][seed=202,diff=2]: optimal=3★, replay=20 steps ("Compute in-degrees; Kahn's ready queue begins wi..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][topo-sort][seed=303,diff=3]: optimal=3★, replay=27 steps ("Compute in-degrees; Kahn's ready queue begins wi..."), wrong-solution rejected, layout=1280/1280px
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-max-flow-optimal.png
+PASS [desktop][max-flow][seed=1317,diff=1]: optimal=3★, replay=5 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][max-flow][seed=202,diff=2]: optimal=3★, replay=5 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop][max-flow][seed=303,diff=3]: optimal=3★, replay=7 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=1280/1280px
+PASS [desktop] Hint (3->2), Daily Challenge (Daily • Diff 4), localStorage stars (12 / 60)
+
+=== Mobile 390x844 Suite (all 4 puzzle types) ===
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\mobile-shortest-path-optimal.png
+PASS [mobile][shortest-path][seed=1017,diff=1]: optimal=3★, replay=15 steps ("Initialize Dijkstra at start A (distance 0); all..."), wrong-solution rejected, layout=390/390px
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\mobile-mst-optimal.png
+PASS [mobile][mst][seed=1117,diff=1]: optimal=3★, replay=7 steps ("Sort 10 edges by ascending weight for Kruskal's ..."), wrong-solution rejected, layout=390/390px
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\mobile-topo-sort-optimal.png
+PASS [mobile][topo-sort][seed=1217,diff=1]: optimal=3★, replay=14 steps ("Compute in-degrees; Kahn's ready queue begins wi..."), wrong-solution rejected, layout=390/390px
+  Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\mobile-max-flow-optimal.png
+PASS [mobile][max-flow][seed=1317,diff=1]: optimal=3★, replay=5 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=390/390px
+
+SUMMARY: ALL CHECKS PASSED (12 desktop runs + 4 mobile runs + Hint/Daily/Storage, 0 console.error, 0 pageerror, 0 horizontal overflow)

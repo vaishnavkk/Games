@@ -10,6 +10,7 @@ report/
 .cache/
 *.png
 !docs/social-preview.png
+!algorithm-arena/logs/*.png
 *.pdf
 *.zip
 .DS_Store
