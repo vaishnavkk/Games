@@ -1,4 +1,4 @@
-const CACHE_NAME = 'games-hub-v2';
+const CACHE_NAME = 'games-hub-v3';
 
 const PRECACHE_URLS = [
   './',
@@ -7,6 +7,19 @@ const PRECACHE_URLS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
+  './algorithm-arena/',
+  './algorithm-arena/index.html',
+  './algorithm-arena/styles/base.css',
+  './algorithm-arena/styles/theme.css',
+  './algorithm-arena/ui/app.js',
+  './algorithm-arena/ui/svgBoard.js',
+  './algorithm-arena/ui/replay.js',
+  './algorithm-arena/engine/index.js',
+  './algorithm-arena/engine/rng.js',
+  './algorithm-arena/engine/generators.js',
+  './algorithm-arena/engine/solvers.js',
+  './algorithm-arena/engine/validators.js',
+  './algorithm-arena/engine/rules.js',
   './crucible/',
   './crucible/index.html',
   './crucible/style.css',
