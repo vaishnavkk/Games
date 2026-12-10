@@ -3,6 +3,7 @@ import {
   wouldCreateCycle,
   computeFlowState,
   validateSolution,
+  validatePuzzleSchema,
   solvePuzzle,
   getHint,
   getWorlds,
@@ -13,6 +14,7 @@ import { createSvgBoard } from './svgBoard.js';
 import { createReplayController } from './replay.js';
 
 const STORAGE_KEY = 'algo-arena:progress';
+const MAX_PUZZLE_PARAM_LENGTH = 32768;
 
 const TYPE_META = {
   'shortest-path': {
@@ -74,28 +76,46 @@ function parsePuzzleParam(raw) {
   if (typeof raw !== 'string' || !raw.trim()) {
     return { ok: false, error: 'Puzzle URL parameter is empty.' };
   }
+  if (raw.length > MAX_PUZZLE_PARAM_LENGTH) {
+    return {
+      ok: false,
+      error: `Puzzle URL parameter exceeds ${MAX_PUZZLE_PARAM_LENGTH} character limit.`,
+    };
+  }
   let parsed;
   try {
     parsed = JSON.parse(raw);
   } catch {
     return { ok: false, error: 'Invalid puzzle JSON in ?puzzle= parameter.' };
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: 'Puzzle JSON must be an object.' };
-  }
-  if (typeof parsed.type !== 'string' || !Object.prototype.hasOwnProperty.call(TYPE_META, parsed.type)) {
+  const validated = validatePuzzleSchema(parsed);
+  if (!validated || !validated.ok) {
     return {
       ok: false,
-      error: 'Puzzle JSON requires a valid "type" (shortest-path, mst, topo-sort, or max-flow).',
+      error: validated?.error || 'Invalid puzzle schema in ?puzzle= parameter.',
     };
   }
-  if (!Array.isArray(parsed.nodes) || parsed.nodes.length === 0) {
-    return { ok: false, error: 'Puzzle JSON requires a non-empty "nodes" array.' };
+  return { ok: true, graph: validated.graph };
+}
+
+function stripBadQueryParams(keys) {
+  try {
+    const url = new URL(window.location.href);
+    let changed = false;
+    for (const key of keys) {
+      if (url.searchParams.has(key)) {
+        url.searchParams.delete(key);
+        changed = true;
+      }
+    }
+    if (changed && window.history && typeof window.history.replaceState === 'function') {
+      const search = url.searchParams.toString();
+      const nextUrl = `${url.pathname}${search ? `?${search}` : ''}${url.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  } catch {
+    // Ignore history API errors in restricted contexts
   }
-  if (!Array.isArray(parsed.edges)) {
-    return { ok: false, error: 'Puzzle JSON requires an "edges" array.' };
-  }
-  return { ok: true, graph: parsed };
 }
 
 function initApp() {
@@ -263,7 +283,16 @@ function initApp() {
     });
   }
 
-  function loadGraphSession({ mode, graph, title, algorithm, levelId = null, dailyDate = null, diffLabel = '' }) {
+  function loadGraphSession({
+    mode,
+    graph,
+    title,
+    algorithm,
+    levelId = null,
+    dailyDate = null,
+    diffLabel = '',
+    initialFeedback = null,
+  }) {
     if (state.replayController) {
       state.replayController.destroy();
       state.replayController = null;
@@ -289,13 +318,15 @@ function initApp() {
 
     resetPuzzleInput();
     bindReplayController();
-    if (state.solved && state.solved.valid === false && state.solved.reason) {
+    if (initialFeedback) {
+      setFeedback(initialFeedback.kind, initialFeedback.message, initialFeedback.stars ?? 0);
+    } else if (state.solved && state.solved.valid === false && state.solved.reason) {
       setFeedback('is-warn', state.solved.reason);
     }
     renderCampaignBar();
   }
 
-  function loadCampaignLevel(worldIdx, levelIdx) {
+  function loadCampaignLevel(worldIdx, levelIdx, options = {}) {
     state.activeWorldIdx = worldIdx;
     state.activeLevelIdx = levelIdx;
     const world = worlds[worldIdx];
@@ -308,6 +339,7 @@ function initApp() {
       algorithm: world.algorithm,
       levelId: level.id,
       diffLabel: `Level ${level.levelNumber} (Diff ${level.difficulty})`,
+      initialFeedback: options.initialFeedback ?? null,
     });
   }
 
@@ -536,7 +568,7 @@ function initApp() {
     }
     els.totalStarsValue.textContent = `${totalStars} / ${worlds.length * 5 * 3}`;
 
-    els.worldTabs.innerHTML = '';
+    els.worldTabs.replaceChildren();
     worlds.forEach((world, wIdx) => {
       const wStars = world.levels.reduce((acc, lvl) => acc + (progress.levels[lvl.id]?.stars ?? 0), 0);
       const btn = document.createElement('button');
@@ -551,7 +583,12 @@ function initApp() {
 
       const top = document.createElement('span');
       top.className = 'aa-world-tab-top';
-      top.innerHTML = `<span>World ${world.worldNumber}</span><span>&#9733; ${wStars}/15</span>`;
+      const worldNumSpan = document.createElement('span');
+      worldNumSpan.textContent = `World ${world.worldNumber}`;
+      const worldStarSpan = document.createElement('span');
+      worldStarSpan.textContent = `★ ${wStars}/15`;
+      top.appendChild(worldNumSpan);
+      top.appendChild(worldStarSpan);
 
       const title = document.createElement('span');
       title.className = 'aa-world-tab-title';
@@ -564,7 +601,7 @@ function initApp() {
     });
 
     const activeWorld = worlds[state.activeWorldIdx];
-    els.levelList.innerHTML = '';
+    els.levelList.replaceChildren();
     activeWorld.levels.forEach((lvl, lIdx) => {
       const lvlStars = progress.levels[lvl.id]?.stars ?? 0;
       const btn = document.createElement('button');
@@ -606,7 +643,7 @@ function initApp() {
   function renderSidePanel() {
     const g = state.graph;
     const body = els.modePanelBody;
-    body.innerHTML = '';
+    body.replaceChildren();
 
     if (g.type === 'shortest-path') {
       els.modePanelTitle.textContent = 'Walked Path';
@@ -1004,8 +1041,10 @@ function initApp() {
     if (parsed.ok) {
       loadExplicitPuzzle(parsed.graph);
     } else {
-      loadCampaignLevel(0, 0);
-      setFeedback('is-invalid', parsed.error);
+      stripBadQueryParams(['puzzle']);
+      loadCampaignLevel(0, 0, {
+        initialFeedback: { kind: 'is-invalid', message: parsed.error },
+      });
     }
   } else if (qDaily !== null) {
     loadDailyChallenge(qDaily || undefined);
@@ -1016,8 +1055,13 @@ function initApp() {
       if (qDiff) els.customDifficulty.value = qDiff;
       loadCustomPuzzle(qType, qSeed, qDiff ?? 2);
     } else {
-      loadCampaignLevel(0, 0);
-      setFeedback('is-invalid', `Unsupported puzzle type "${qType}" in URL parameter.`);
+      stripBadQueryParams(['type', 'seed', 'difficulty']);
+      loadCampaignLevel(0, 0, {
+        initialFeedback: {
+          kind: 'is-invalid',
+          message: `Unsupported puzzle type "${qType}" in URL parameter.`,
+        },
+      });
     }
   } else {
     const wIdx = qWorld !== null ? Math.max(0, Math.min(worlds.length - 1, Number(qWorld) || 0)) : 0;

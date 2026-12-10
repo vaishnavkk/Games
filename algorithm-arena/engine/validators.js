@@ -1,4 +1,4 @@
-import { computeFlowState, computeStars } from './rules.js';
+import { computeFlowState, computeStars, computeTopoStars } from './rules.js';
 import { solvePuzzle } from './solvers.js';
 
 function labelsMap(graph) {
@@ -288,7 +288,7 @@ function validateTopoSort(graph, playerInput, optimalCost, optOrder) {
   const inversions = countOrderInversions(order, optOrder);
   const cost = n + inversions;
   const ratio = n === 0 ? 1 : n / cost;
-  const stars = computeStars(true, ratio);
+  const stars = computeTopoStars(n, inversions);
   const reason =
     stars === 3
       ? `Optimal alphabetical topological order across all ${n} tasks (cost ${cost})!`

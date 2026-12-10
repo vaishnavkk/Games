@@ -19,6 +19,8 @@ import {
   wouldCreateCycle,
   computeFlowState,
   computeStars,
+  computeTopoStars,
+  validatePuzzleSchema,
   getHint,
   getWorlds,
   getDailyChallenge,
@@ -934,7 +936,7 @@ test('7. Topo-sort optimality metric scores valid tie-break violations with cost
     assert.equal(optVal.ratio, 1);
     assert.equal(optVal.stars, 3);
 
-    // Valid topological order picking B before A: 1 inversion => cost 5, ratio 4/5 = 0.8 => 1 star
+    // Valid topological order picking B before A: 1 inversion (<= ceil(4/4)=1) => 2 stars
     const alt = ['b', 'a', 'c', 'd'];
     assert.equal(isValidTopoOrder(g, alt), true);
     const subVal = validateSolution(g, alt);
@@ -944,14 +946,22 @@ test('7. Topo-sort optimality metric scores valid tie-break violations with cost
     assert.equal(subVal.ratio, 0.8);
     assert.ok(subVal.ratio < 1.0);
     assert.ok(subVal.stars < 3);
-    assert.equal(subVal.stars, 1);
+    assert.equal(subVal.stars, 2);
+
+    // 3 inversions (> ceil(4/4)=1): ['b', 'd', 'a', 'c'] => 1 star
+    const oneStarAlt = ['b', 'd', 'a', 'c'];
+    assert.equal(isValidTopoOrder(g, oneStarAlt), true);
+    const oneStarVal = validateSolution(g, oneStarAlt);
+    assert.equal(oneStarVal.valid, true);
+    assert.equal(oneStarVal.cost, 7);
+    assert.equal(oneStarVal.stars, 1);
 
     const hint = getHint(g, alt);
     assert.equal(hint.suggestion.moveNodeId, 'a');
     assert.equal(hint.suggestion.beforeNodeId, 'b');
   }
 
-  // 7b. 10-node fixture verifying 2-star (ratio >= 0.90) vs 1-star (ratio < 0.90) threshold
+  // 7b. 10-node fixture verifying computeTopoStars threshold (ceil(10/4) = 3): 1..3 inv -> 2 stars, 4+ inv -> 1 star
   {
     const nodes = [];
     const ids = [];
@@ -978,21 +988,28 @@ test('7. Topo-sort optimality metric scores valid tie-break violations with cost
     assert.deepEqual(solved.solution.order, ids);
     assert.equal(solved.optimalCost, 10);
 
-    // Swap A and B (1 inversion): cost = 11, ratio = 10/11 ~= 0.909 >= 0.90 => 2 stars (< 3)
+    // Swap A and B (1 inversion <= 3): cost = 11 => 2 stars (< 3)
     const oneInv = ['b', 'a', ...ids.slice(2)];
     const twoStar = validateSolution(g, oneInv);
     assert.equal(twoStar.valid, true);
     assert.equal(twoStar.cost, 11);
-    assert.ok(twoStar.ratio >= 0.9 && twoStar.ratio < 1.0);
+    assert.ok(twoStar.ratio < 1.0);
     assert.equal(twoStar.stars, 2);
 
-    // Move C before A and B (2 inversions: (C,A) and (C,B)): cost = 12, ratio = 10/12 ~= 0.833 < 0.90 => 1 star
+    // Move C before A and B (2 inversions: (C,A) and (C,B), 2 <= ceil(10/4)=3): cost = 12 => 2 stars
     const twoInv = ['c', 'a', 'b', ...ids.slice(3)];
     assert.equal(isValidTopoOrder(g, twoInv), true);
-    const oneStar = validateSolution(g, twoInv);
+    const twoStarTwoInv = validateSolution(g, twoInv);
+    assert.equal(twoStarTwoInv.valid, true);
+    assert.equal(twoStarTwoInv.cost, 12);
+    assert.equal(twoStarTwoInv.stars, 2);
+
+    // Move C and D before A and B (4 inversions > ceil(10/4)=3): cost = 14 => 1 star
+    const fourInv = ['c', 'd', 'a', 'b', ...ids.slice(4)];
+    assert.equal(isValidTopoOrder(g, fourInv), true);
+    const oneStar = validateSolution(g, fourInv);
     assert.equal(oneStar.valid, true);
-    assert.equal(oneStar.cost, 12);
-    assert.ok(oneStar.ratio < 0.9);
+    assert.equal(oneStar.cost, 14);
     assert.equal(oneStar.stars, 1);
   }
 
@@ -1208,3 +1225,562 @@ test('9. Local-date daily seed uses local YYYY-MM-DD near midnight and ignores U
   // Invalid Date throws TypeError
   assert.throws(() => formatLocalDate(new Date('invalid')), TypeError);
 });
+
+// ---------------------------------------------------------------------------
+// 10. Task ordering star thresholds strictly based on inversions
+// ---------------------------------------------------------------------------
+
+test('10. computeTopoStars & validateSolution enforce strict inversion-based star thresholds', () => {
+  // Invalid inputs -> 0
+  assert.equal(computeTopoStars(5, -1), 0);
+  assert.equal(computeTopoStars(5, NaN), 0);
+  assert.equal(computeTopoStars(NaN, 0), 0);
+  assert.equal(computeTopoStars(5, Infinity), 0);
+
+  // Exact threshold checks across N = 2..20
+  for (let n = 2; n <= 20; n++) {
+    const twoStarMax = Math.ceil(n / 4);
+    assert.equal(computeTopoStars(n, 0), 3, `n=${n} inv=0 should be 3 stars`);
+    for (let inv = 1; inv <= twoStarMax; inv++) {
+      assert.equal(
+        computeTopoStars(n, inv),
+        2,
+        `n=${n} inv=${inv} (<= ceil(${n}/4)=${twoStarMax}) should be 2 stars`
+      );
+    }
+    assert.equal(
+      computeTopoStars(n, twoStarMax + 1),
+      1,
+      `n=${n} inv=${twoStarMax + 1} (> ceil(${n}/4)=${twoStarMax}) should be 1 star`
+    );
+    assert.equal(computeTopoStars(n, twoStarMax + 5), 1);
+  }
+
+  // Verify validateSolution uses inversion count rather than ratio >= 0.90:
+  // For N = 5, ceil(5/4) = 2: 2 inversions gives ratio = 5/7 = 0.714 < 0.90, yet MUST award 2 stars.
+  const nodes = ['a', 'b', 'c', 'd', 'e'].map((id, i) => ({
+    id,
+    label: id.toUpperCase(),
+    x: 100 + i * 120,
+    y: 260,
+  }));
+  const edges = [
+    { id: 'e0', from: 'b', to: 'c', weight: 1, capacity: 0, directed: true },
+    { id: 'e1', from: 'c', to: 'd', weight: 1, capacity: 0, directed: true },
+    { id: 'e2', from: 'd', to: 'e', weight: 1, capacity: 0, directed: true },
+  ];
+  const g = { type: 'topo-sort', nodes, edges };
+
+  const r0 = validateSolution(g, ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(r0.valid, true);
+  assert.equal(r0.stars, 3);
+  assert.equal(r0.ratio, 1);
+
+  const r1 = validateSolution(g, ['b', 'a', 'c', 'd', 'e']);
+  assert.equal(r1.valid, true);
+  assert.equal(r1.cost, 6);
+  assert.ok(r1.ratio < 0.9);
+  assert.equal(r1.stars, 2);
+
+  const r2 = validateSolution(g, ['b', 'c', 'a', 'd', 'e']);
+  assert.equal(r2.valid, true);
+  assert.equal(r2.cost, 7);
+  assert.ok(r2.ratio < 0.9);
+  assert.equal(r2.stars, 2);
+
+  const r3 = validateSolution(g, ['b', 'c', 'd', 'a', 'e']);
+  assert.equal(r3.valid, true);
+  assert.equal(r3.cost, 8);
+  assert.equal(r3.stars, 1);
+});
+
+// ---------------------------------------------------------------------------
+// 11. Every node count N in 5..14 can reach 2 stars on topo-sort
+// ---------------------------------------------------------------------------
+
+test('11. Every node count N = 5..14 can reach 2 stars on synthetic and generated topo-sort DAGs', () => {
+  const EXPECTED_NS = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+
+  // 11a. Synthetic/explicit DAGs for every N = 5..14 (0 -> 3★, 1..ceil(N/4) -> 2★, ceil(N/4)+1 -> 1★)
+  for (const n of EXPECTED_NS) {
+    const nodes = [];
+    for (let i = 0; i < n; i++) {
+      const id = `n${i}`;
+      const label = String.fromCharCode(65 + i);
+      nodes.push({ id, label, x: 80 + i * 45, y: 200 });
+    }
+    // n0 (A) is independent; n1 -> n2 -> ... -> n(n-1) forms a chain.
+    // Canonical optOrder is [n0, n1, ..., n(n-1)], and moving n0 right by k slots gives k inversions.
+    const edges = [];
+    for (let i = 1; i < n - 1; i++) {
+      edges.push({
+        id: `e${i - 1}`,
+        from: `n${i}`,
+        to: `n${i + 1}`,
+        weight: 1,
+        capacity: 0,
+        directed: true,
+      });
+    }
+    const g = { type: 'topo-sort', nodes, edges };
+    const solved = solvePuzzle(g);
+    assert.equal(solved.valid, true);
+    const optOrder = solved.solution.order;
+    assert.deepEqual(
+      optOrder,
+      nodes.map((nd) => nd.id)
+    );
+
+    const twoStarMax = Math.ceil(n / 4);
+    for (const inv of [1, twoStarMax]) {
+      const order = [...optOrder.slice(1, 1 + inv), optOrder[0], ...optOrder.slice(1 + inv)];
+      assert.equal(isValidTopoOrder(g, order), true);
+      assert.equal(countInversionsRef(order, optOrder), inv);
+      const res = validateSolution(g, order);
+      assert.equal(res.valid, true);
+      assert.equal(res.stars, 2, `Synthetic N=${n} inv=${inv} expected 2 stars`);
+    }
+
+    const overInv = twoStarMax + 1;
+    const oneStarOrder = [
+      ...optOrder.slice(1, 1 + overInv),
+      optOrder[0],
+      ...optOrder.slice(1 + overInv),
+    ];
+    assert.equal(isValidTopoOrder(g, oneStarOrder), true);
+    assert.equal(countInversionsRef(oneStarOrder, optOrder), overInv);
+    const oneRes = validateSolution(g, oneStarOrder);
+    assert.equal(oneRes.valid, true);
+    assert.equal(oneRes.stars, 1, `Synthetic N=${n} inv=${overInv} expected 1 star`);
+  }
+
+  // 11b. Generated topo-sort DAGs covering every N = 5..14
+  const byN = new Map(EXPECTED_NS.map((n) => [n, []]));
+  for (let d = 1; d <= 5; d++) {
+    for (let i = 0; i < 60; i++) {
+      const g = generatePuzzle('topo-sort', `topo-n-cov-d${d}-${i}`, d);
+      const n = g.nodes.length;
+      assert.ok(byN.has(n), `Unexpected generated node count ${n}`);
+      if (byN.get(n).length < 5) {
+        byN.get(n).push(g);
+      }
+    }
+  }
+
+  for (const n of EXPECTED_NS) {
+    const graphs = byN.get(n);
+    assert.ok(graphs.length >= 5, `Expected >= 5 generated topo-sort graphs for N=${n}, got ${graphs.length}`);
+
+    for (const g of graphs) {
+      const solved = solvePuzzle(g);
+      assert.equal(solved.valid, true);
+      const optOrder = solved.solution.order;
+      const edgeSet = new Set(g.edges.map((e) => `${e.from}->${e.to}`));
+
+      // Find an adjacent pair in optOrder with no dependency edge between them
+      let swappedOrder = null;
+      for (let i = 0; i < optOrder.length - 1; i++) {
+        if (!edgeSet.has(`${optOrder[i]}->${optOrder[i + 1]}`)) {
+          swappedOrder = optOrder.slice();
+          [swappedOrder[i], swappedOrder[i + 1]] = [swappedOrder[i + 1], swappedOrder[i]];
+          break;
+        }
+      }
+
+      assert.ok(
+        swappedOrder !== null,
+        `Generated N=${n} topo-sort seed=${g.seed} lacks a swappable independent adjacent pair`
+      );
+      assert.equal(isValidTopoOrder(g, swappedOrder), true);
+      assert.equal(countInversionsRef(swappedOrder, optOrder), 1);
+
+      const res = validateSolution(g, swappedOrder);
+      assert.equal(res.valid, true);
+      assert.equal(res.cost, n + 1);
+      assert.equal(res.stars, 2, `Generated N=${n} seed=${g.seed} failed to reach 2 stars`);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 12. validatePuzzleSchema comprehensive valid & rejection tests
+// ---------------------------------------------------------------------------
+
+test('12. validatePuzzleSchema accepts valid graphs and rejects malformed/unsafe schemas', () => {
+  // 12a. Valid graphs across all 4 types (including default coords and safe 32-char labels)
+  {
+    const sp = validatePuzzleSchema({
+      type: 'shortest-path',
+      title: '  Custom SP  ',
+      start: 'a',
+      target: 'b',
+      nodes: [
+        { id: 'a', label: '<script>window.x=1</script>' },
+        { id: 'b', x: 800, y: 520 },
+      ],
+      edges: [{ id: 'e0', from: 'a', to: 'b', weight: 10000 }],
+    });
+    assert.equal(sp.ok, true);
+    assert.equal(sp.error, null);
+    assert.equal(sp.graph.title, 'Custom SP');
+    assert.equal(sp.graph.nodes[0].label, '<script>window.x=1</script>');
+    assert.equal(sp.graph.nodes[1].label, 'b');
+    assert.ok(sp.graph.nodes[0].x >= 0 && sp.graph.nodes[0].x <= SVG_WIDTH);
+    assert.ok(sp.graph.nodes[0].y >= 0 && sp.graph.nodes[0].y <= SVG_HEIGHT);
+    assert.equal(sp.graph.edges[0].directed, false);
+
+    const mst = validatePuzzleSchema({
+      type: 'mst',
+      nodes: [
+        { id: 'n0', x: 0, y: 0 },
+        { id: 'n1', x: 400, y: 260 },
+      ],
+      edges: [{ id: 'e0', from: 'n0', to: 'n1', weight: 1 }],
+    });
+    assert.equal(mst.ok, true);
+    assert.equal(mst.graph.edges[0].directed, false);
+
+    const topo = validatePuzzleSchema({
+      type: 'topo-sort',
+      nodes: [{ id: 'n0' }, { id: 'n1' }],
+      edges: [{ id: 'e0', from: 'n0', to: 'n1' }],
+    });
+    assert.equal(topo.ok, true);
+    assert.equal(topo.graph.edges[0].directed, true);
+
+    const mf = validatePuzzleSchema({
+      type: 'max-flow',
+      source: 's',
+      sink: 't',
+      nodes: [{ id: 's' }, { id: 't' }],
+      edges: [{ id: 'e0', from: 's', to: 't', capacity: 10000 }],
+    });
+    assert.equal(mf.ok, true);
+    assert.equal(mf.graph.edges[0].directed, true);
+    assert.equal(mf.graph.edges[0].capacity, 10000);
+  }
+
+  // Boundary max: 20 nodes and 120 edges accepted
+  {
+    const nodes = Array.from({ length: 20 }, (_, i) => ({ id: `n${i}`, x: 50 + i * 35, y: 200 }));
+    const edges = [];
+    for (let i = 0; i < 20 && edges.length < 120; i++) {
+      for (let j = i + 1; j < 20 && edges.length < 120; j++) {
+        edges.push({ id: `e${edges.length}`, from: `n${i}`, to: `n${j}`, weight: 5 });
+      }
+    }
+    assert.equal(edges.length, 120);
+    const maxOk = validatePuzzleSchema({ type: 'mst', nodes, edges });
+    assert.equal(maxOk.ok, true, maxOk.error ?? '');
+  }
+
+  const assertRejected = (raw, label) => {
+    const res = validatePuzzleSchema(raw);
+    assert.equal(res.ok, false, `Expected rejection for: ${label}`);
+    assert.equal(res.graph, null, `Expected null graph for: ${label}`);
+    assert.ok(typeof res.error === 'string' && res.error.length > 0, `Expected error string for: ${label}`);
+  };
+
+  // 12b. Non-plain objects & invalid types
+  assertRejected(null, 'null');
+  assertRejected(undefined, 'undefined');
+  assertRejected('shortest-path', 'string primitive');
+  assertRejected(42, 'number primitive');
+  assertRejected([], 'array');
+  assertRejected(new Date(), 'Date instance');
+  assertRejected(new Map(), 'Map instance');
+  assertRejected({ nodes: [{ id: 'a' }, { id: 'b' }], edges: [] }, 'missing type');
+  assertRejected({ type: 'invalid-algo', nodes: [{ id: 'a' }, { id: 'b' }], edges: [] }, 'unknown type');
+  assertRejected({ type: 123, nodes: [{ id: 'a' }, { id: 'b' }], edges: [] }, 'numeric type');
+
+  // 12c. Node count (<2 or >20), node shape, IDs, labels, coordinates
+  assertRejected({ type: 'topo-sort', nodes: 'bad', edges: [] }, 'non-array nodes');
+  assertRejected({ type: 'topo-sort', nodes: [], edges: [] }, '0 nodes');
+  assertRejected({ type: 'topo-sort', nodes: [{ id: 'a' }], edges: [] }, '1 node (<2)');
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: Array.from({ length: 21 }, (_, i) => ({ id: `n${i}` })),
+      edges: [],
+    },
+    '21 nodes (>20)'
+  );
+  assertRejected({ type: 'topo-sort', nodes: [null, { id: 'b' }], edges: [] }, 'null node');
+  assertRejected({ type: 'topo-sort', nodes: [{ id: '' }, { id: 'b' }], edges: [] }, 'empty node id');
+  assertRejected({ type: 'topo-sort', nodes: [{ id: '   ' }, { id: 'b' }], edges: [] }, 'whitespace node id');
+  assertRejected({ type: 'topo-sort', nodes: [{ id: 1 }, { id: 'b' }], edges: [] }, 'numeric node id');
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a'.repeat(33) }, { id: 'b' }], edges: [] },
+    'node id > 32 chars'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a' }, { id: 'a' }], edges: [] },
+    'duplicate node id'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', label: 42 }, { id: 'b' }], edges: [] },
+    'non-string label'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', label: 'x'.repeat(33) }, { id: 'b' }], edges: [] },
+    'label > 32 chars'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', x: -1, y: 100 }, { id: 'b' }], edges: [] },
+    'negative x'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', x: 801, y: 100 }, { id: 'b' }], edges: [] },
+    'x > 800'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', x: NaN, y: 100 }, { id: 'b' }], edges: [] },
+    'NaN x'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', x: 100, y: 521 }, { id: 'b' }], edges: [] },
+    'y > 520'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a', x: 100, y: Infinity }, { id: 'b' }], edges: [] },
+    'Infinity y'
+  );
+
+  // 12d. >120 edges, duplicate edge IDs, missing endpoints, self-loops, duplicate edges
+  {
+    const nodes = Array.from({ length: 20 }, (_, i) => ({ id: `n${i}` }));
+    const tooManyEdges = [];
+    for (let i = 0; i < 20 && tooManyEdges.length < 121; i++) {
+      for (let j = i + 1; j < 20 && tooManyEdges.length < 121; j++) {
+        tooManyEdges.push({ id: `e${tooManyEdges.length}`, from: `n${i}`, to: `n${j}` });
+      }
+    }
+    assert.equal(tooManyEdges.length, 121);
+    assertRejected({ type: 'topo-sort', nodes, edges: tooManyEdges }, '121 edges (>120)');
+  }
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a' }, { id: 'b' }], edges: 'bad' },
+    'non-array edges'
+  );
+  assertRejected(
+    { type: 'topo-sort', nodes: [{ id: 'a' }, { id: 'b' }], edges: ['bad'] },
+    'non-object edge'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: '', from: 'a', to: 'b' }],
+    },
+    'empty edge id'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b' },
+        { id: 'e0', from: 'b', to: 'c' },
+      ],
+    },
+    'duplicate edge id'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: 'e0', from: 'missing', to: 'b' }],
+    },
+    'missing from endpoint'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: 'e0', from: 'a', to: 'missing' }],
+    },
+    'missing to endpoint'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: 'e0', from: 'a', to: 'a' }],
+    },
+    'self-loop'
+  );
+  assertRejected(
+    {
+      type: 'mst',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b', weight: 2 },
+        { id: 'e1', from: 'b', to: 'a', weight: 3 },
+      ],
+    },
+    'duplicate undirected edge'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b' },
+        { id: 'e1', from: 'a', to: 'b' },
+      ],
+    },
+    'duplicate directed edge'
+  );
+
+  // 12e. Negative / NaN / zero / float / too-large weights & capacities
+  for (const badWeight of [undefined, null, '5', 0, -3, NaN, Infinity, 10001]) {
+    assertRejected(
+      {
+        type: 'shortest-path',
+        start: 'a',
+        target: 'b',
+        nodes: [{ id: 'a' }, { id: 'b' }],
+        edges: [{ id: 'e0', from: 'a', to: 'b', weight: badWeight }],
+      },
+      `bad shortest-path weight=${String(badWeight)}`
+    );
+    assertRejected(
+      {
+        type: 'mst',
+        nodes: [{ id: 'a' }, { id: 'b' }],
+        edges: [{ id: 'e0', from: 'a', to: 'b', weight: badWeight }],
+      },
+      `bad mst weight=${String(badWeight)}`
+    );
+  }
+  for (const badCap of [undefined, null, '5', 0, -1, NaN, Infinity, 3.5, 10001]) {
+    assertRejected(
+      {
+        type: 'max-flow',
+        source: 's',
+        sink: 't',
+        nodes: [{ id: 's' }, { id: 't' }],
+        edges: [{ id: 'e0', from: 's', to: 't', capacity: badCap }],
+      },
+      `bad max-flow capacity=${String(badCap)}`
+    );
+  }
+
+  // 12f. Missing/unknown/equal start/target or source/sink
+  assertRejected(
+    {
+      type: 'shortest-path',
+      target: 'b',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: 'e0', from: 'a', to: 'b', weight: 2 }],
+    },
+    'shortest-path missing start'
+  );
+  assertRejected(
+    {
+      type: 'shortest-path',
+      start: 'a',
+      target: 'nope',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: 'e0', from: 'a', to: 'b', weight: 2 }],
+    },
+    'shortest-path unknown target'
+  );
+  assertRejected(
+    {
+      type: 'shortest-path',
+      start: 'a',
+      target: 'a',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ id: 'e0', from: 'a', to: 'b', weight: 2 }],
+    },
+    'shortest-path start === target'
+  );
+  assertRejected(
+    {
+      type: 'max-flow',
+      sink: 't',
+      nodes: [{ id: 's' }, { id: 't' }],
+      edges: [{ id: 'e0', from: 's', to: 't', capacity: 5 }],
+    },
+    'max-flow missing source'
+  );
+  assertRejected(
+    {
+      type: 'max-flow',
+      source: 's',
+      sink: 'nope',
+      nodes: [{ id: 's' }, { id: 't' }],
+      edges: [{ id: 'e0', from: 's', to: 't', capacity: 5 }],
+    },
+    'max-flow unknown sink'
+  );
+  assertRejected(
+    {
+      type: 'max-flow',
+      source: 's',
+      sink: 's',
+      nodes: [{ id: 's' }, { id: 't' }],
+      edges: [{ id: 'e0', from: 's', to: 't', capacity: 5 }],
+    },
+    'max-flow source === sink'
+  );
+
+  // 12g. Cyclic topo-sort, disconnected MST, and unreachable shortest-path / max-flow
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b' },
+        { id: 'e1', from: 'b', to: 'a' },
+      ],
+    },
+    '2-node cyclic topo-sort'
+  );
+  assertRejected(
+    {
+      type: 'topo-sort',
+      nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b' },
+        { id: 'e1', from: 'b', to: 'c' },
+        { id: 'e2', from: 'c', to: 'a' },
+        { id: 'e3', from: 'c', to: 'd' },
+      ],
+    },
+    '3-node cyclic topo-sort'
+  );
+  assertRejected(
+    {
+      type: 'mst',
+      nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }],
+      edges: [
+        { id: 'e0', from: 'a', to: 'b', weight: 2 },
+        { id: 'e1', from: 'c', to: 'd', weight: 3 },
+      ],
+    },
+    'disconnected mst'
+  );
+  assertRejected(
+    {
+      type: 'shortest-path',
+      start: 'a',
+      target: 'c',
+      nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      edges: [{ id: 'e0', from: 'a', to: 'b', weight: 2 }],
+    },
+    'unreachable shortest-path target'
+  );
+  assertRejected(
+    {
+      type: 'max-flow',
+      source: 's',
+      sink: 't',
+      nodes: [{ id: 's' }, { id: 't' }],
+      edges: [{ id: 'e0', from: 't', to: 's', capacity: 5 }],
+    },
+    'unreachable max-flow sink (reversed edge)'
+  );
+});
+

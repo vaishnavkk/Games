@@ -1,13 +1,20 @@
 Algorithm Arena Playwright Verification
-URL: http://127.0.0.1:59080/algorithm-arena/
+URL: http://127.0.0.1:57358/algorithm-arena/
 Chrome: C:\Program Files\Google\Chrome\Application\chrome.exe
-Timestamp: 2026-12-08T02:58:13.531Z
+Timestamp: 2026-12-10T17:59:37.514Z
 
 === Independent Hardcoded Puzzle Checks via ?puzzle=<json> (Zero Engine Calls) ===
 PASS [hardcoded][shortest-path] optimal=A->B->D(5)=3★, suboptimal=A->C->D(10)=★☆☆, invalid rejected
 PASS [hardcoded][mst] optimal={eAB,eBC,eCD}(6)=3★, suboptimal=(13)=★☆☆, cycle eAC rejected (.is-shaking)
-PASS [hardcoded][topo-sort] optimal=[A,B,C,D,E]=3★, suboptimal=[A,C,B,D,E]=★☆☆, invalid=[E,D,C,B,A] rejected
+PASS [hardcoded][topo-sort] optimal=[A,B,C,D,E]=3★, suboptimal=[A,C,B,D,E]=★★☆, invalid=[E,D,C,B,A] rejected
 PASS [hardcoded][max-flow] optimal=flow(7)=3★, suboptimal=flow(3)=★☆☆, overcap+unbalanced rejected
+
+=== Adversarial & Bad-Input ?puzzle= Checks ===
+PASS [adversarial][malformed-json] fallback="1.1 Trailhead Crossing", error="Invalid puzzle JSON in ?puzzle= parameter.", xss=undefined
+PASS [adversarial][oversized-36kb] fallback="1.1 Trailhead Crossing", error="Puzzle URL parameter exceeds 32768 character limit.", xss=undefined
+PASS [adversarial][oversized-21-nodes] fallback="1.1 Trailhead Crossing", error="Puzzle must contain between 2 and 20 nodes (received 21).", xss=undefined
+PASS [adversarial][malformed-xss-object] fallback="1.1 Trailhead Crossing", error="Node "A" label must be a string of at most 32 characters.", xss=undefined
+PASS [adversarial][valid-xss-label] rendered literal textContent for title & node labels, 0 scripts executed, xss=undefined
 
 === Desktop 1280x800 Suite (4 types x 3 seeds = 12 runs) ===
   Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\desktop-shortest-path-optimal.png
@@ -28,7 +35,7 @@ PASS [desktop][topo-sort][seed=303,diff=3]: optimal=3★, replay=27 steps ("Comp
 PASS [desktop][max-flow][seed=1317,diff=1]: optimal=3★, replay=5 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=1280/1280px
 PASS [desktop][max-flow][seed=202,diff=2]: optimal=3★, replay=5 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=1280/1280px
 PASS [desktop][max-flow][seed=303,diff=3]: optimal=3★, replay=7 steps ("Initialize Edmonds-Karp with 0 flow from source ..."), wrong-solution rejected, layout=1280/1280px
-PASS [desktop] Hint (3->2), Daily Challenge (Daily (Local Date: 2026-12-08) • Diff 4), localStorage stars (12 / 60)
+PASS [desktop] Hint (3->2), Daily Challenge (Daily (Local Date: 2026-12-10) • Diff 2), localStorage stars (12 / 60)
 
 === Mobile 390x844 Suite (all 4 puzzle types) ===
   Screenshot saved: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\mobile-shortest-path-optimal.png
@@ -46,4 +53,4 @@ PASS Frame timing log written: C:\Users\vaish\Documents\antigravity\friendly-lov
 === Running Hub Regression + Stale SW Test -> logs/regression.txt ===
 Regression log written: C:\Users\vaish\Documents\antigravity\friendly-lovelace\algorithm-arena\logs\regression.txt (tiles=9, targets_with_errors=0)
 
-SUMMARY: ALL CHECKS PASSED (4 hardcoded ?puzzle checks + 12 desktop runs + 4 mobile runs + Hint/Daily/Storage + 6 frame-timing runs + Hub/9-game regression + Stale SW eviction, 0 console.error, 0 pageerror, 0 horizontal overflow)
+SUMMARY: ALL CHECKS PASSED (4 hardcoded ?puzzle checks + 5 adversarial ?puzzle checks + 12 desktop runs + 4 mobile runs + Hint/Daily/Storage + 9 frame-timing runs incl. 390px 4x CPU + Hub/9-game regression + Stale games-hub-v3->v4 SW eviction, 0 console.error, 0 pageerror, 0 horizontal overflow)
