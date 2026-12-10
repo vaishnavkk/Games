@@ -1,4 +1,6 @@
-const CACHE_NAME = 'games-hub-v3';
+const CACHE_NAME = 'games-hub-v4';
+const ARENA_PREFIX = new URL('./algorithm-arena/', self.location).pathname;
+const ARENA_ROOT = ARENA_PREFIX.slice(0, -1);
 
 const PRECACHE_URLS = [
   './',
@@ -69,6 +71,70 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function isArenaRequest(pathname) {
+  return pathname === ARENA_ROOT || pathname.startsWith(ARENA_PREFIX);
+}
+
+async function matchCachedWithSearchFallback(cache, req, reqUrl) {
+  const exact = await cache.match(req);
+  if (exact) return exact;
+  if (req.mode === 'navigate' || reqUrl.search) {
+    return cache.match(req, { ignoreSearch: true });
+  }
+  return null;
+}
+
+async function handleNetworkFirst(req, reqUrl, cache) {
+  try {
+    const networkRes = await fetch(req);
+    if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+      await cache.put(req, networkRes.clone());
+    }
+    return networkRes;
+  } catch {
+    const cached = await matchCachedWithSearchFallback(cache, req, reqUrl);
+    if (cached) return cached;
+
+    if (req.mode === 'navigate') {
+      const arenaFallback = await cache.match('./algorithm-arena/index.html');
+      if (arenaFallback) return arenaFallback;
+      const hubFallback = await cache.match('./index.html');
+      if (hubFallback) return hubFallback;
+    }
+
+    return new Response('Offline', { status: 503, statusText: 'Offline' });
+  }
+}
+
+async function handleStaleWhileRevalidate(event, req, reqUrl, cache) {
+  const cached = await matchCachedWithSearchFallback(cache, req, reqUrl);
+
+  const networkPromise = fetch(req)
+    .then(async (networkRes) => {
+      if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+        await cache.put(req, networkRes.clone());
+      }
+      return networkRes;
+    })
+    .catch(() => null);
+
+  if (cached) {
+    event.waitUntil(networkPromise);
+    return cached;
+  }
+
+  const fresh = await networkPromise;
+  if (fresh) return fresh;
+
+  // Offline fallback to cached hub if an uncached navigation fails while offline
+  if (req.mode === 'navigate') {
+    const hubFallback = await cache.match('./index.html');
+    if (hubFallback) return hubFallback;
+  }
+
+  return new Response('Offline', { status: 503, statusText: 'Offline' });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -87,37 +153,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      let cached = await cache.match(req);
-
-      // Support offline navigation with query params (e.g., prism/?custom=...)
-      if (!cached && (req.mode === 'navigate' || reqUrl.search)) {
-        cached = await cache.match(req, { ignoreSearch: true });
+      if (isArenaRequest(reqUrl.pathname)) {
+        return handleNetworkFirst(req, reqUrl, cache);
       }
-
-      const networkPromise = fetch(req)
-        .then(async (networkRes) => {
-          if (networkRes && networkRes.ok && networkRes.type === 'basic') {
-            await cache.put(req, networkRes.clone());
-          }
-          return networkRes;
-        })
-        .catch(() => null);
-
-      if (cached) {
-        event.waitUntil(networkPromise);
-        return cached;
-      }
-
-      const fresh = await networkPromise;
-      if (fresh) return fresh;
-
-      // Offline fallback to cached hub if an uncached navigation fails while offline
-      if (req.mode === 'navigate') {
-        const hubFallback = await cache.match('./index.html');
-        if (hubFallback) return hubFallback;
-      }
-
-      return new Response('Offline', { status: 503, statusText: 'Offline' });
+      return handleStaleWhileRevalidate(event, req, reqUrl, cache);
     })()
   );
 });

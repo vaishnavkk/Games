@@ -81,7 +81,7 @@ async function loadPlaywright() {
 
 function startStaticServer(rootDir, onNotFound) {
   return new Promise((resolve, reject) => {
-    const server = http.createServer((req, res) => {
+    const server = http.createServer({ maxHeaderSize: 131072 }, (req, res) => {
       const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
       let relPath = decodeURIComponent(reqUrl.pathname);
       if (relPath.endsWith('/')) relPath += 'index.html';
@@ -527,6 +527,154 @@ async function runIndependentHardcodedChecks(page, appUrl, log) {
   }
 }
 
+/**
+ * 1B. Adversarial & Bad-Input ?puzzle= Checks
+ * Verifies malformed JSON, oversized inputs (>35KB string & >20 nodes), and XSS script payloads
+ * fail gracefully with friendly errors and zero JS execution, while valid <script> labels render as literal text.
+ */
+async function runAdversarialPuzzleChecks(page, appUrl, log) {
+  log('=== Adversarial & Bad-Input ?puzzle= Checks ===');
+
+  async function assertBadFallback(label, rawParam, expectedErrorFragment) {
+    await page.evaluate(() => {
+      delete window.__arenaXss;
+      delete window.__x;
+    });
+    await page.goto(`${appUrl}?puzzle=${encodeURIComponent(rawParam)}`, { waitUntil: 'networkidle' });
+    await page.locator('#feedback-banner.is-invalid').waitFor({ state: 'visible', timeout: 3000 });
+    await page.locator('#graph-svg .graph-node').first().waitFor({ state: 'visible', timeout: 3000 });
+
+    const state = await page.evaluate(() => ({
+      title: document.getElementById('puzzle-title')?.textContent?.trim() || '',
+      feedback: document.getElementById('feedback-text')?.textContent?.trim() || '',
+      stars: document.getElementById('feedback-stars')?.textContent?.trim() || '',
+      hasPuzzleQuery: new URL(window.location.href).searchParams.has('puzzle'),
+      xssFlag: window.__arenaXss,
+      xssFlagShort: window.__x,
+      inlineScripts: document.querySelectorAll('script:not([src])').length,
+      nodeCount: document.querySelectorAll('#graph-svg .graph-node').length,
+    }));
+
+    assert(state.xssFlag === undefined && state.xssFlagShort === undefined, `${label}: XSS payload executed!`);
+    assert(state.inlineScripts === 0, `${label}: unexpected inline <script> tag injected (${state.inlineScripts})`);
+    assert(
+      state.title.includes('1.1 Trailhead Crossing'),
+      `${label}: expected fallback to campaign 1.1 Trailhead Crossing, got "${state.title}"`
+    );
+    assert(state.nodeCount >= 4, `${label}: expected fallback campaign nodes rendered, got ${state.nodeCount}`);
+    assert(!state.hasPuzzleQuery, `${label}: expected bad ?puzzle= param stripped from URL`);
+    assert(state.stars === '', `${label}: expected empty feedback stars on bad ?puzzle=`);
+    assert(
+      state.feedback.toLowerCase().includes(expectedErrorFragment.toLowerCase()),
+      `${label}: expected feedback containing "${expectedErrorFragment}", got "${state.feedback}"`
+    );
+    await checkViewportLayout(page, `[adversarial][${label}]`);
+    log(`PASS [adversarial][${label}] fallback="${state.title}", error="${state.feedback}", xss=undefined`);
+  }
+
+  // (a) Malformed JSON
+  await assertBadFallback('malformed-json', '{broken', 'Invalid puzzle JSON');
+
+  // (b1) Oversized raw string (>35KB, >32768 char limit)
+  const oversizedRaw = JSON.stringify({
+    type: 'mst',
+    pad: 'A'.repeat(36000),
+  });
+  assert(oversizedRaw.length > 35000, 'Expected oversized raw payload > 35KB');
+  await assertBadFallback('oversized-36kb', oversizedRaw, '32768 character limit');
+
+  // (b2) Oversized node count (>20 nodes)
+  const tooManyNodes = {
+    type: 'mst',
+    title: 'Too Many Nodes',
+    nodes: Array.from({ length: 21 }, (_, i) => ({
+      id: `N${i}`,
+      label: `N${i}`,
+      x: 60 + ((i * 34) % 680),
+      y: 80 + Math.floor((i * 34) / 680) * 140,
+    })),
+    edges: Array.from({ length: 20 }, (_, i) => ({
+      id: `e${i}`,
+      from: `N${i}`,
+      to: `N${i + 1}`,
+      weight: 1,
+      directed: false,
+    })),
+  };
+  await assertBadFallback('oversized-21-nodes', JSON.stringify(tooManyNodes), 'between 2 and 20 nodes');
+
+  // (c1) Malformed XSS object containing <script>window.__arenaXss=1</script>
+  const malformedXss = {
+    type: 'shortest-path',
+    title: '<script>window.__arenaXss=1</script>',
+    start: 'A',
+    // Missing target -> schema invalid AND label > 32 chars with script tag
+    nodes: [
+      { id: 'A', label: '<script>window.__arenaXss=1</script>', x: 150, y: 260 },
+      { id: 'B', label: 'B', x: 650, y: 260 },
+    ],
+    edges: [{ id: 'eAB', from: 'A', to: 'B', weight: 3, directed: false }],
+  };
+  await assertBadFallback('malformed-xss-object', JSON.stringify(malformedXss), 'at most 32 characters');
+
+  // (c2) Valid graph with <script> payload in title (<=64) and node labels (<=32) renders harmlessly via textContent
+  const validXssLabel = '<script>window.__x=1</script>';
+  const validXssTitle = '<script>window.__arenaXss=1</script>';
+  const validImgLabel = '<img src=x onerror=__x=2>';
+  const validXssPuzzle = {
+    type: 'shortest-path',
+    title: validXssTitle,
+    difficulty: 2,
+    start: 'A',
+    target: 'B',
+    nodes: [
+      { id: 'A', label: validXssLabel, x: 180, y: 260 },
+      { id: 'B', label: validImgLabel, x: 620, y: 260 },
+    ],
+    edges: [{ id: 'eAB', from: 'A', to: 'B', weight: 4, directed: false }],
+  };
+  await page.evaluate(() => {
+    delete window.__arenaXss;
+    delete window.__x;
+  });
+  await page.goto(`${appUrl}?puzzle=${encodeURIComponent(JSON.stringify(validXssPuzzle))}`, {
+    waitUntil: 'networkidle',
+  });
+  await page.locator('#graph-svg .graph-node').first().waitFor({ state: 'visible', timeout: 3000 });
+  const xssSafeState = await page.evaluate(() => ({
+    xssFlag: window.__arenaXss,
+    xssFlagShort: window.__x,
+    titleText: document.getElementById('puzzle-title')?.textContent || '',
+    nodeAText: document.querySelector('#graph-svg .graph-node[data-node-id="A"] .node-label')?.textContent || '',
+    nodeBText: document.querySelector('#graph-svg .graph-node[data-node-id="B"] .node-label')?.textContent || '',
+    injectedScripts: document.querySelectorAll('script:not([src]), #graph-svg script, #puzzle-title script').length,
+    injectedImgs: document.querySelectorAll('#graph-svg img, #puzzle-title img').length,
+  }));
+  assert(
+    xssSafeState.xssFlag === undefined && xssSafeState.xssFlagShort === undefined,
+    'Valid graph with <script> label executed JS!'
+  );
+  assert(
+    xssSafeState.injectedScripts === 0 && xssSafeState.injectedImgs === 0,
+    `Expected 0 injected script/img elements, got scripts=${xssSafeState.injectedScripts}, imgs=${xssSafeState.injectedImgs}`
+  );
+  assert(
+    xssSafeState.titleText === validXssTitle,
+    `Expected literal title text "${validXssTitle}", got "${xssSafeState.titleText}"`
+  );
+  assert(
+    xssSafeState.nodeAText === validXssLabel,
+    `Expected literal node A textContent "${validXssLabel}", got "${xssSafeState.nodeAText}"`
+  );
+  assert(
+    xssSafeState.nodeBText === validImgLabel,
+    `Expected literal node B textContent "${validImgLabel}", got "${xssSafeState.nodeBText}"`
+  );
+  log(
+    `PASS [adversarial][valid-xss-label] rendered literal textContent for title & node labels, 0 scripts executed, xss=undefined`
+  );
+}
+
 async function loadPuzzleViaUi(page, run) {
   if (run.via === 'campaign') {
     await page.locator(`.aa-world-tab[data-world-type="${run.type}"]`).click();
@@ -738,42 +886,40 @@ async function sampleRafDeltas(page, frameCount = 120, driverFn = null) {
 
 /**
  * 2. Frame Timing Suite (logs/frames.txt)
- * Samples ~120 rAF deltas at BOTH 1280x800 desktop and 390x844 mobile during:
+ * Samples ~120 rAF deltas at 1280x800 desktop, 390x844 mobile (1x), and 390x844 mobile under 4x CPU throttling during:
  * - Beat the Machine replay (Play)
  * - Active edge/node animations (MST .is-shaking cycle reject + shortest-path node clicks)
  */
-async function runFrameTimingSuite(browser, appUrl, consoleErrors, pageErrors) {
-  const frameLines = [];
-  const fLog = (msg) => {
-    console.log(msg);
-    frameLines.push(msg);
-  };
+function formatFrameLine(label, stats, extra = '') {
+  const prefix = extra ? `${label} ${extra}` : label;
+  return (
+    `  [${prefix}] frames=${stats.count} | ` +
+    `min=${stats.min.toFixed(2)}ms mean=${stats.mean.toFixed(2)}ms ` +
+    `p50=${stats.p50.toFixed(2)}ms p95=${stats.p95.toFixed(2)}ms ` +
+    `p99=${stats.p99.toFixed(2)}ms max=${stats.max.toFixed(2)}ms | ` +
+    `>33.4ms=${stats.over33ms} >50ms=${stats.over50ms}`
+  );
+}
 
-  fLog('Algorithm Arena Frame Timing Verification (requestAnimationFrame ~120 frames)');
-  fLog(`Timestamp: ${new Date().toISOString()}`);
-  fLog('');
+async function runViewportFrameTiming(browser, appUrl, vp, fLog, consoleErrors, pageErrors) {
+  const cpuRate = vp.cpuThrottlingRate ?? 1;
+  fLog(`=== Viewport: ${vp.name} (CPU ${cpuRate}x) ===`);
+  const ctx = await browser.newContext(vp.contextOpts);
+  const page = await ctx.newPage();
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(`[frames ${vp.name} console.error] ${msg.text()}`);
+  });
+  page.on('pageerror', (err) => {
+    pageErrors.push(`[frames ${vp.name} pageerror] ${err.message}`);
+  });
 
-  const viewports = [
-    { name: 'desktop-1280x800', contextOpts: { viewport: { width: 1280, height: 800 } } },
-    {
-      name: 'mobile-390x844',
-      contextOpts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    },
-  ];
+  let cdp = null;
+  if (cpuRate !== 1) {
+    cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
+  }
 
-  const allStats = [];
-
-  for (const vp of viewports) {
-    fLog(`=== Viewport: ${vp.name} ===`);
-    const ctx = await browser.newContext(vp.contextOpts);
-    const page = await ctx.newPage();
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(`[frames ${vp.name} console.error] ${msg.text()}`);
-    });
-    page.on('pageerror', (err) => {
-      pageErrors.push(`[frames ${vp.name} pageerror] ${err.message}`);
-    });
-
+  try {
     // A) Beat the Machine Replay (Play) on Shortest Path Diff 3 (seed 303)
     await page.goto(`${appUrl}?type=shortest-path&seed=303&difficulty=3`, { waitUntil: 'networkidle' });
     await page.locator('#replay-speed-select').selectOption('2');
@@ -785,14 +931,7 @@ async function runFrameTimingSuite(browser, appUrl, consoleErrors, pageErrors) {
     if (replayCurPlay === 'Pause') {
       await page.locator('#replay-play-btn').click();
     }
-    fLog(
-      `  [Beat the Machine Replay Play] frames=${replayStats.count} counter="${replayCounterAfter}" | ` +
-        `min=${replayStats.min.toFixed(2)}ms mean=${replayStats.mean.toFixed(2)}ms ` +
-        `p50=${replayStats.p50.toFixed(2)}ms p95=${replayStats.p95.toFixed(2)}ms ` +
-        `p99=${replayStats.p99.toFixed(2)}ms max=${replayStats.max.toFixed(2)}ms | ` +
-        `>33.4ms=${replayStats.over33ms} >50ms=${replayStats.over50ms}`
-    );
-    allStats.push({ vp: vp.name, scenario: 'replay-play', stats: replayStats });
+    fLog(formatFrameLine('Beat the Machine Replay Play', replayStats, `counter="${replayCounterAfter}"`));
 
     // B) Active MST .is-shaking animation + edge clicks
     const mstPuzzle = {
@@ -825,14 +964,7 @@ async function runFrameTimingSuite(browser, appUrl, consoleErrors, pageErrors) {
         await page.waitForTimeout(430);
       }
     });
-    fLog(
-      `  [Active MST .is-shaking] frames=${mstStats.count} | ` +
-        `min=${mstStats.min.toFixed(2)}ms mean=${mstStats.mean.toFixed(2)}ms ` +
-        `p50=${mstStats.p50.toFixed(2)}ms p95=${mstStats.p95.toFixed(2)}ms ` +
-        `p99=${mstStats.p99.toFixed(2)}ms max=${mstStats.max.toFixed(2)}ms | ` +
-        `>33.4ms=${mstStats.over33ms} >50ms=${mstStats.over50ms}`
-    );
-    allStats.push({ vp: vp.name, scenario: 'mst-shaking', stats: mstStats });
+    fLog(formatFrameLine('Active MST .is-shaking', mstStats));
 
     // C) Active Path Node Clicks & Step-Back
     const spPuzzle = {
@@ -873,28 +1005,65 @@ async function runFrameTimingSuite(browser, appUrl, consoleErrors, pageErrors) {
       await page.waitForTimeout(160);
       await clickSvgNode(page, 'E');
     });
-    fLog(
-      `  [Active Path Node Clicks] frames=${pathStats.count} | ` +
-        `min=${pathStats.min.toFixed(2)}ms mean=${pathStats.mean.toFixed(2)}ms ` +
-        `p50=${pathStats.p50.toFixed(2)}ms p95=${pathStats.p95.toFixed(2)}ms ` +
-        `p99=${pathStats.p99.toFixed(2)}ms max=${pathStats.max.toFixed(2)}ms | ` +
-        `>33.4ms=${pathStats.over33ms} >50ms=${pathStats.over50ms}`
-    );
-    allStats.push({ vp: vp.name, scenario: 'path-node-clicks', stats: pathStats });
+    fLog(formatFrameLine('Active Path Node Clicks', pathStats));
 
-    // Assert smooth frame cadence (median near 16.7ms / 60Hz, p95 bounded)
+    const maxP50 = cpuRate > 1 ? 45 : 25;
+    const maxMean = cpuRate > 1 ? 55 : 30;
+    const maxP95 = cpuRate > 1 ? 100 : 50;
     for (const item of [replayStats, mstStats, pathStats]) {
       assert(
-        item.p50 <= 25 && item.mean <= 30 && item.p95 <= 50,
+        item.p50 <= maxP50 && item.mean <= maxMean && item.p95 <= maxP95,
         `${vp.name} frame cadence degraded (mean=${item.mean.toFixed(2)}ms, p50=${item.p50.toFixed(2)}ms, p95=${item.p95.toFixed(2)}ms)`
       );
     }
 
-    await ctx.close();
     fLog('');
+    return [
+      { vp: vp.name, scenario: 'replay-play', stats: replayStats },
+      { vp: vp.name, scenario: 'mst-shaking', stats: mstStats },
+      { vp: vp.name, scenario: 'path-node-clicks', stats: pathStats },
+    ];
+  } finally {
+    if (cdp) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }).catch(() => {});
+      await cdp.detach().catch(() => {});
+    }
+    await ctx.close();
+  }
+}
+
+async function runFrameTimingSuite(browser, appUrl, consoleErrors, pageErrors) {
+  const frameLines = [];
+  const fLog = (msg) => {
+    console.log(msg);
+    frameLines.push(msg);
+  };
+
+  fLog('Algorithm Arena Frame Timing Verification (requestAnimationFrame ~120 frames)');
+  fLog(`Timestamp: ${new Date().toISOString()}`);
+  fLog('');
+
+  const viewports = [
+    { name: 'desktop-1280x800', cpuThrottlingRate: 1, contextOpts: { viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'mobile-390x844',
+      cpuThrottlingRate: 1,
+      contextOpts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+    {
+      name: 'mobile-390x844-cpu4x',
+      cpuThrottlingRate: 4,
+      contextOpts: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+    },
+  ];
+
+  const allStats = [];
+  for (const vp of viewports) {
+    const vpStats = await runViewportFrameTiming(browser, appUrl, vp, fLog, consoleErrors, pageErrors);
+    allStats.push(...vpStats);
   }
 
-  fLog('SUMMARY: Frame timing smooth across desktop (1280x800) and mobile (390x844).');
+  fLog('SUMMARY: Frame timing verified across desktop (1280x800), mobile (390x844), and mobile 4x CPU throttle (390x844).');
   fs.writeFileSync(FRAMES_LOG_PATH, frameLines.join('\n') + '\n', 'utf8');
   return allStats;
 }
@@ -1007,41 +1176,71 @@ async function runHubRegressionAndSwTest(browser, baseUrl, server404s) {
   rLog('');
 
   // --- Part B: Stale Service Worker Eviction Test ---
-  rLog('=== Part B: Stale Service Worker Cache Eviction Test (games-hub-v1 & games-hub-v2 -> games-hub-v3) ===');
+  rLog('=== Part B: Stale Service Worker Cache Eviction Test (games-hub-v1/v2/v3 -> games-hub-v4) ===');
   const swCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const swPage = await swCtx.newPage();
   const swConsoleErrors = [];
   const swPageErrors = [];
   const swHttpErrors = [];
+  const interceptedArenaResponses = [];
   swPage.on('console', (msg) => {
     if (msg.type() === 'error') swConsoleErrors.push(msg.text());
   });
   swPage.on('pageerror', (err) => {
     swPageErrors.push(err.message);
   });
-  swPage.on('response', (res) => {
+  swPage.on('response', async (res) => {
     if (res.status() >= 400) swHttpErrors.push(`HTTP ${res.status()} ${res.url()}`);
+    const urlPath = new URL(res.url()).pathname;
+    if (urlPath.startsWith('/algorithm-arena/')) {
+      try {
+        const body = await res.text();
+        interceptedArenaResponses.push({
+          path: urlPath,
+          status: res.status(),
+          fromSW: res.fromServiceWorker(),
+          hasStaleMarker: body.includes('STALE_V3'),
+          length: body.length,
+        });
+      } catch {
+        // Ignore non-text or cancelled bodies
+      }
+    }
   });
 
-  // 1. Load a same-origin static non-SW page to pre-seed stale caches before sw.js registers
+  // 1. Load a same-origin static non-SW page to pre-seed stale caches (v1/v2/v3) before sw.js registers
   await swPage.goto(`${baseUrl}/manifest.json`, { waitUntil: 'networkidle' });
   const seededKeys = await swPage.evaluate(async () => {
     const staleHtmlV1 = '<!DOCTYPE html><html><body><!-- STALE_CACHE_V1 -->Stale V1</body></html>';
     const staleHtmlV2 = '<!DOCTYPE html><html><body><!-- STALE_CACHE_V2 -->Stale V2</body></html>';
+    const staleHtmlV3 = '<!DOCTYPE html><html><head><title>STALE_V3</title></head><body><!-- STALE_V3 -->Stale V3</body></html>';
+    const staleValidatorsV3 = '/* STALE_V3 */ export const STALE_V3 = true;';
+    const staleAppV3 = '/* STALE_V3 */ window.__STALE_V3 = true;';
+
     const c1 = await caches.open('games-hub-v1');
     await c1.put('./index.html', new Response(staleHtmlV1, { headers: { 'Content-Type': 'text/html' } }));
     const c2 = await caches.open('games-hub-v2');
     await c2.put('./index.html', new Response(staleHtmlV2, { headers: { 'Content-Type': 'text/html' } }));
-    await c2.put('./algorithm-arena/index.html', new Response(staleHtmlV2, { headers: { 'Content-Type': 'text/html' } }));
+    const c3 = await caches.open('games-hub-v3');
+    await c3.put('./index.html', new Response(staleHtmlV3, { headers: { 'Content-Type': 'text/html' } }));
+    await c3.put('./algorithm-arena/index.html', new Response(staleHtmlV3, { headers: { 'Content-Type': 'text/html' } }));
+    await c3.put(
+      './algorithm-arena/engine/validators.js',
+      new Response(staleValidatorsV3, { headers: { 'Content-Type': 'application/javascript' } })
+    );
+    await c3.put(
+      './algorithm-arena/ui/app.js',
+      new Response(staleAppV3, { headers: { 'Content-Type': 'application/javascript' } })
+    );
     return await caches.keys();
   });
   rLog(`Seeded stale caches before SW activation: [${seededKeys.join(', ')}]`);
   assert(
-    seededKeys.includes('games-hub-v1') && seededKeys.includes('games-hub-v2'),
+    seededKeys.includes('games-hub-v1') && seededKeys.includes('games-hub-v2') && seededKeys.includes('games-hub-v3'),
     `Failed to seed stale caches: ${JSON.stringify(seededKeys)}`
   );
 
-  // 2. Clear any pre-seed navigation favicon noise, then navigate to / so sw.js installs & activates
+  // 2. Navigate to / so sw.js installs & activates, then reload
   await swPage.waitForTimeout(100);
   swConsoleErrors.length = 0;
   swPageErrors.length = 0;
@@ -1057,63 +1256,103 @@ async function runHubRegressionAndSwTest(browser, baseUrl, server404s) {
       });
     }
   });
-  // Reload so SW controller actively intercepts requests
   await swPage.reload({ waitUntil: 'networkidle' });
 
   const swState = await swPage.evaluate(async () => {
     const keys = await caches.keys();
     const hasController = Boolean(navigator.serviceWorker.controller);
     const controllerScript = navigator.serviceWorker.controller?.scriptURL || '';
-    const hubCache = keys.includes('games-hub-v3') ? await caches.open('games-hub-v3') : null;
-    const cachedRootRes = hubCache ? await hubCache.match('./index.html') : null;
-    const cachedRootText = cachedRootRes ? await cachedRootRes.text() : '';
-    const cachedArenaRes = hubCache ? await hubCache.match('./algorithm-arena/index.html') : null;
-    const cachedArenaText = cachedArenaRes ? await cachedArenaRes.text() : '';
+    const hubCache = keys.includes('games-hub-v4') ? await caches.open('games-hub-v4') : null;
+    const readCachedText = async (path) => {
+      if (!hubCache) return '';
+      const res = await hubCache.match(path);
+      return res ? await res.text() : '';
+    };
+    const cachedRootText = await readCachedText('./index.html');
+    const cachedArenaText = await readCachedText('./algorithm-arena/index.html');
+    const cachedValidatorsText = await readCachedText('./algorithm-arena/engine/validators.js');
+    const cachedAppText = await readCachedText('./algorithm-arena/ui/app.js');
     return {
       keys,
       hasController,
       controllerScript,
       bodyHtml: document.documentElement.outerHTML.slice(0, 800),
       cachedRootHasFreshTitle: cachedRootText.includes('VAISHNAV / GAMES'),
-      cachedRootHasStale: cachedRootText.includes('STALE_CACHE_'),
+      cachedRootHasStale: cachedRootText.includes('STALE_V3') || cachedRootText.includes('STALE_CACHE_'),
       cachedArenaHasFreshTitle: cachedArenaText.includes('Algorithm Arena'),
-      cachedArenaHasStale: cachedArenaText.includes('STALE_CACHE_'),
+      cachedArenaHasStale: cachedArenaText.includes('STALE_V3') || cachedArenaText.includes('STALE_CACHE_'),
+      cachedValidatorsLive:
+        cachedValidatorsText.includes('computeTopoStars') && !cachedValidatorsText.includes('STALE_V3'),
+      cachedAppLive: cachedAppText.includes('parsePuzzleParam') && !cachedAppText.includes('STALE_V3'),
     };
   });
 
-  rLog(`After SW activation + reload: caches=[${swState.keys.join(', ')}], controller=${swState.hasController} (${swState.controllerScript})`);
+  rLog(
+    `After SW activation + reload: caches=[${swState.keys.join(', ')}], controller=${swState.hasController} (${swState.controllerScript})`
+  );
   assert(!swState.keys.includes('games-hub-v1'), `Stale cache games-hub-v1 was NOT evicted: ${swState.keys}`);
   assert(!swState.keys.includes('games-hub-v2'), `Stale cache games-hub-v2 was NOT evicted: ${swState.keys}`);
-  assert(swState.keys.includes('games-hub-v3'), `Expected games-hub-v3 to remain: ${swState.keys}`);
+  assert(!swState.keys.includes('games-hub-v3'), `Stale cache games-hub-v3 was NOT evicted: ${swState.keys}`);
+  assert(swState.keys.includes('games-hub-v4'), `Expected games-hub-v4 to be active: ${swState.keys}`);
   assert(swState.hasController, 'Expected active navigator.serviceWorker.controller after reload');
   assert(
     swState.cachedRootHasFreshTitle && !swState.cachedRootHasStale,
-    'Expected games-hub-v3 cached ./index.html to be fresh'
+    'Expected games-hub-v4 cached ./index.html to be fresh'
   );
   assert(
     swState.cachedArenaHasFreshTitle && !swState.cachedArenaHasStale,
-    'Expected games-hub-v3 cached ./algorithm-arena/index.html to be fresh'
+    'Expected games-hub-v4 cached ./algorithm-arena/index.html to be fresh'
   );
+  assert(swState.cachedValidatorsLive, 'Expected games-hub-v4 cached ./algorithm-arena/engine/validators.js to be live');
+  assert(swState.cachedAppLive, 'Expected games-hub-v4 cached ./algorithm-arena/ui/app.js to be live');
   assert(
-    swState.bodyHtml.includes('VAISHNAV') && !swState.bodyHtml.includes('STALE_CACHE_'),
+    swState.bodyHtml.includes('VAISHNAV') && !swState.bodyHtml.includes('STALE_V3'),
     'Expected live / DOM to serve fresh hub content'
   );
 
-  // 3. Navigate to /algorithm-arena/ under active SW controller and verify SVG renders cleanly
+  // 3. Navigate to /algorithm-arena/ under active SW controller and verify live network/SW-intercepted modules
+  interceptedArenaResponses.length = 0;
   await swPage.goto(`${baseUrl}/algorithm-arena/`, { waitUntil: 'networkidle' });
   await swPage.locator('#graph-svg .graph-node').first().waitFor({ state: 'visible', timeout: 3000 });
-  const arenaDomOk = await swPage.evaluate(() => {
+  const arenaLiveCheck = await swPage.evaluate(async () => {
     const html = document.documentElement.outerHTML;
-    return (
-      html.includes('Algorithm Arena') &&
-      !html.includes('STALE_CACHE_') &&
-      document.querySelectorAll('#graph-svg .graph-node').length >= 4
-    );
+    const engineMod = await import('/algorithm-arena/engine/index.js');
+    const [valText, appText] = await Promise.all([
+      fetch('/algorithm-arena/engine/validators.js').then((r) => r.text()),
+      fetch('/algorithm-arena/ui/app.js').then((r) => r.text()),
+    ]);
+    return {
+      htmlOk: html.includes('Algorithm Arena') && !html.includes('STALE_V3'),
+      nodeCount: document.querySelectorAll('#graph-svg .graph-node').length,
+      staleGlobal: window.__STALE_V3,
+      hasComputeTopoStars: typeof engineMod.computeTopoStars === 'function',
+      hasValidatePuzzleSchema: typeof engineMod.validatePuzzleSchema === 'function',
+      valFetchOk: !valText.includes('STALE_V3') && valText.includes('computeTopoStars'),
+      appFetchOk: !appText.includes('STALE_V3') && appText.includes('parsePuzzleParam'),
+    };
   });
-  assert(arenaDomOk, 'Expected fresh /algorithm-arena/ served cleanly under active SW');
+  assert(arenaLiveCheck.htmlOk && arenaLiveCheck.nodeCount >= 4, 'Expected fresh /algorithm-arena/ DOM under active SW');
+  assert(arenaLiveCheck.staleGlobal === undefined, 'Stale V3 UI sentinel executed!');
+  assert(
+    arenaLiveCheck.hasComputeTopoStars && arenaLiveCheck.hasValidatePuzzleSchema,
+    'Expected active JS engine module to expose computeTopoStars & validatePuzzleSchema'
+  );
+  assert(arenaLiveCheck.valFetchOk && arenaLiveCheck.appFetchOk, 'Expected live engine/validators.js & ui/app.js via SW');
+
+  const requiredIntercepts = [
+    '/algorithm-arena/',
+    '/algorithm-arena/ui/app.js',
+    '/algorithm-arena/engine/validators.js',
+  ];
+  for (const reqPath of requiredIntercepts) {
+    const hit = interceptedArenaResponses.find((r) => r.path === reqPath);
+    assert(hit, `Missing SW-intercepted response for ${reqPath}`);
+    assert(hit.status === 200 && hit.fromSW && !hit.hasStaleMarker, `Stale or non-SW response for ${reqPath}: ${JSON.stringify(hit)}`);
+  }
 
   rLog(
-    `SW Verification PASS: evicted [games-hub-v1, games-hub-v2], kept [games-hub-v3], fresh "/" & "/algorithm-arena/" served with ` +
+    `SW Verification PASS: evicted [games-hub-v1, games-hub-v2, games-hub-v3], active [games-hub-v4], ` +
+      `SW-served live /algorithm-arena/ (${interceptedArenaResponses.length} clean responses, !STALE_V3), ` +
       `console.error=${swConsoleErrors.length}, pageerror=${swPageErrors.length}, http>=400=${swHttpErrors.length}`
   );
 
@@ -1215,6 +1454,8 @@ async function main() {
       pageErrors.push(`[hardcoded pageerror] ${err.message}`);
     });
     await runIndependentHardcodedChecks(hcPage, appUrl, log);
+    log('');
+    await runAdversarialPuzzleChecks(hcPage, appUrl, log);
     await hcCtx.close();
     log('');
 
@@ -1342,7 +1583,7 @@ async function main() {
 
     log('');
     log(
-      'SUMMARY: ALL CHECKS PASSED (4 hardcoded ?puzzle checks + 12 desktop runs + 4 mobile runs + Hint/Daily/Storage + 6 frame-timing runs + Hub/9-game regression + Stale SW eviction, 0 console.error, 0 pageerror, 0 horizontal overflow)'
+      'SUMMARY: ALL CHECKS PASSED (4 hardcoded ?puzzle checks + 5 adversarial ?puzzle checks + 12 desktop runs + 4 mobile runs + Hint/Daily/Storage + 9 frame-timing runs incl. 390px 4x CPU + Hub/9-game regression + Stale games-hub-v3->v4 SW eviction, 0 console.error, 0 pageerror, 0 horizontal overflow)'
     );
   } catch (err) {
     log('');

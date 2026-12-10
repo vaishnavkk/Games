@@ -1,5 +1,5 @@
 import { dailySeedForDate, mulberry32, normalizeDailyDate, pick, randInt } from './rng.js';
-import { generatePuzzle, PUZZLE_TYPES } from './generators.js';
+import { generatePuzzle, PUZZLE_TYPES, SVG_HEIGHT, SVG_WIDTH } from './generators.js';
 import { solvePuzzle } from './solvers.js';
 
 function labelsMap(graph) {
@@ -230,6 +230,407 @@ export function computeStars(valid, ratio) {
   if (ratio >= 1) return 3;
   if (ratio >= 0.9) return 2;
   return 1;
+}
+
+/**
+ * Compute 1..3 stars for a valid topological ordering from its priority-inversion count.
+ * 3 stars when inversions === 0; 2 stars when 1 <= inversions <= Math.ceil(n / 4);
+ * 1 star for any other valid topological order (inversions > Math.ceil(n / 4)).
+ * @param {number} n
+ * @param {number} inversions
+ * @returns {0|1|2|3}
+ */
+export function computeTopoStars(n, inversions) {
+  if (!Number.isFinite(n) || !Number.isFinite(inversions) || inversions < 0) return 0;
+  if (inversions === 0) return 3;
+  const twoStarMax = Math.ceil(n / 4);
+  if (inversions >= 1 && inversions <= twoStarMax) return 2;
+  return 1;
+}
+
+const MAX_SCHEMA_NODES = 20;
+const MIN_SCHEMA_NODES = 2;
+const MAX_SCHEMA_EDGES = 120;
+const MAX_ID_LENGTH = 32;
+const MAX_WEIGHT_OR_CAP = 10000;
+
+function isPlainObject(val) {
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+
+function schemaFail(error) {
+  return { ok: false, graph: null, error };
+}
+
+function validateSchemaId(id, kind) {
+  if (typeof id !== 'string' || id.trim().length === 0 || id.length > MAX_ID_LENGTH) {
+    return `Each ${kind} requires a string "id" of 1 to ${MAX_ID_LENGTH} characters.`;
+  }
+  return null;
+}
+
+function defaultCoord(index, total, axis) {
+  const angle = (2 * Math.PI * index) / Math.max(1, total) - Math.PI / 2;
+  if (axis === 'x') {
+    return Math.round(SVG_WIDTH / 2 + 240 * Math.cos(angle));
+  }
+  return Math.round(SVG_HEIGHT / 2 + 170 * Math.sin(angle));
+}
+
+function validateSchemaNodes(rawNodes) {
+  if (!Array.isArray(rawNodes)) {
+    return { ok: false, error: 'Puzzle requires a "nodes" array.' };
+  }
+  if (rawNodes.length < MIN_SCHEMA_NODES || rawNodes.length > MAX_SCHEMA_NODES) {
+    return {
+      ok: false,
+      error: `Puzzle must contain between ${MIN_SCHEMA_NODES} and ${MAX_SCHEMA_NODES} nodes (received ${rawNodes.length}).`,
+    };
+  }
+
+  const nodes = [];
+  const nodeIds = new Set();
+  const total = rawNodes.length;
+
+  for (let i = 0; i < total; i++) {
+    const rawNode = rawNodes[i];
+    if (!isPlainObject(rawNode)) {
+      return { ok: false, error: `Node at index ${i} must be a plain object.` };
+    }
+    const idErr = validateSchemaId(rawNode.id, 'node');
+    if (idErr) return { ok: false, error: idErr };
+    if (nodeIds.has(rawNode.id)) {
+      return { ok: false, error: `Duplicate node id "${rawNode.id}".` };
+    }
+    nodeIds.add(rawNode.id);
+
+    let label = rawNode.id;
+    if (rawNode.label !== undefined) {
+      if (typeof rawNode.label !== 'string' || rawNode.label.length > MAX_ID_LENGTH) {
+        return {
+          ok: false,
+          error: `Node "${rawNode.id}" label must be a string of at most ${MAX_ID_LENGTH} characters.`,
+        };
+      }
+      label = rawNode.label;
+    }
+
+    const x = rawNode.x === undefined ? defaultCoord(i, total, 'x') : rawNode.x;
+    if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > SVG_WIDTH) {
+      return {
+        ok: false,
+        error: `Node "${rawNode.id}" coordinate "x" must be a finite number in [0, ${SVG_WIDTH}].`,
+      };
+    }
+
+    const y = rawNode.y === undefined ? defaultCoord(i, total, 'y') : rawNode.y;
+    if (typeof y !== 'number' || !Number.isFinite(y) || y < 0 || y > SVG_HEIGHT) {
+      return {
+        ok: false,
+        error: `Node "${rawNode.id}" coordinate "y" must be a finite number in [0, ${SVG_HEIGHT}].`,
+      };
+    }
+
+    nodes.push({ id: rawNode.id, label, x, y });
+  }
+
+  return { ok: true, nodes, nodeIds };
+}
+
+function validateSchemaEdges(rawEdges, type, nodeIds) {
+  if (!Array.isArray(rawEdges)) {
+    return { ok: false, error: 'Puzzle requires an "edges" array.' };
+  }
+  if (rawEdges.length > MAX_SCHEMA_EDGES) {
+    return {
+      ok: false,
+      error: `Puzzle cannot have more than ${MAX_SCHEMA_EDGES} edges (received ${rawEdges.length}).`,
+    };
+  }
+
+  const edges = [];
+  const edgeIds = new Set();
+  const seenDirected = new Set();
+  const seenUndirected = new Set();
+  const isWeighted = type === 'shortest-path' || type === 'mst';
+  const isMaxFlow = type === 'max-flow';
+
+  for (let i = 0; i < rawEdges.length; i++) {
+    const rawEdge = rawEdges[i];
+    if (!isPlainObject(rawEdge)) {
+      return { ok: false, error: `Edge at index ${i} must be a plain object.` };
+    }
+    const idErr = validateSchemaId(rawEdge.id, 'edge');
+    if (idErr) return { ok: false, error: idErr };
+    if (edgeIds.has(rawEdge.id)) {
+      return { ok: false, error: `Duplicate edge id "${rawEdge.id}".` };
+    }
+    edgeIds.add(rawEdge.id);
+
+    if (typeof rawEdge.from !== 'string' || !nodeIds.has(rawEdge.from)) {
+      return {
+        ok: false,
+        error: `Edge "${rawEdge.id}" has unknown "from" node "${String(rawEdge.from)}".`,
+      };
+    }
+    if (typeof rawEdge.to !== 'string' || !nodeIds.has(rawEdge.to)) {
+      return {
+        ok: false,
+        error: `Edge "${rawEdge.id}" has unknown "to" node "${String(rawEdge.to)}".`,
+      };
+    }
+    if (rawEdge.from === rawEdge.to) {
+      return {
+        ok: false,
+        error: `Edge "${rawEdge.id}" cannot connect node "${rawEdge.from}" to itself.`,
+      };
+    }
+
+    const directed =
+      type === 'mst'
+        ? false
+        : type === 'topo-sort'
+          ? true
+          : type === 'max-flow'
+            ? rawEdge.directed === undefined
+              ? true
+              : Boolean(rawEdge.directed)
+            : Boolean(rawEdge.directed);
+
+    const u = rawEdge.from;
+    const v = rawEdge.to;
+    const undirKey = u < v ? `${u}--${v}` : `${v}--${u}`;
+    const dirKey = `${u}->${v}`;
+
+    if (directed) {
+      if (seenDirected.has(dirKey) || seenUndirected.has(undirKey)) {
+        return {
+          ok: false,
+          error: `Duplicate edge between "${u}" and "${v}".`,
+        };
+      }
+      seenDirected.add(dirKey);
+    } else {
+      if (
+        seenUndirected.has(undirKey) ||
+        seenDirected.has(`${u}->${v}`) ||
+        seenDirected.has(`${v}->${u}`)
+      ) {
+        return {
+          ok: false,
+          error: `Duplicate edge between "${u}" and "${v}".`,
+        };
+      }
+      seenUndirected.add(undirKey);
+    }
+
+    let weight = 1;
+    if (isWeighted) {
+      if (
+        typeof rawEdge.weight !== 'number' ||
+        !Number.isFinite(rawEdge.weight) ||
+        rawEdge.weight < 1 ||
+        rawEdge.weight > MAX_WEIGHT_OR_CAP
+      ) {
+        return {
+          ok: false,
+          error: `Edge "${rawEdge.id}" requires a finite weight in [1, ${MAX_WEIGHT_OR_CAP}].`,
+        };
+      }
+      weight = rawEdge.weight;
+    }
+
+    let capacity = 0;
+    if (isMaxFlow) {
+      if (
+        typeof rawEdge.capacity !== 'number' ||
+        !Number.isInteger(rawEdge.capacity) ||
+        rawEdge.capacity < 1 ||
+        rawEdge.capacity > MAX_WEIGHT_OR_CAP
+      ) {
+        return {
+          ok: false,
+          error: `Edge "${rawEdge.id}" requires a finite integer capacity in [1, ${MAX_WEIGHT_OR_CAP}].`,
+        };
+      }
+      capacity = rawEdge.capacity;
+    }
+
+    edges.push({
+      id: rawEdge.id,
+      from: u,
+      to: v,
+      weight,
+      capacity,
+      directed,
+    });
+  }
+
+  return { ok: true, edges };
+}
+
+function isReachableGraph(nodes, edges, fromId, toId) {
+  const adj = new Map(nodes.map((n) => [n.id, []]));
+  for (const e of edges) {
+    adj.get(e.from).push(e.to);
+    if (!e.directed) adj.get(e.to).push(e.from);
+  }
+  const visited = new Set([fromId]);
+  const queue = [fromId];
+  while (queue.length > 0) {
+    const u = queue.shift();
+    if (u === toId) return true;
+    for (const v of adj.get(u) ?? []) {
+      if (!visited.has(v)) {
+        visited.add(v);
+        queue.push(v);
+      }
+    }
+  }
+  return false;
+}
+
+function isConnectedUndirectedGraph(nodes, edges) {
+  if (nodes.length === 0) return false;
+  const adj = new Map(nodes.map((n) => [n.id, []]));
+  for (const e of edges) {
+    adj.get(e.from).push(e.to);
+    adj.get(e.to).push(e.from);
+  }
+  const visited = new Set([nodes[0].id]);
+  const queue = [nodes[0].id];
+  while (queue.length > 0) {
+    const u = queue.shift();
+    for (const v of adj.get(u) ?? []) {
+      if (!visited.has(v)) {
+        visited.add(v);
+        queue.push(v);
+      }
+    }
+  }
+  return visited.size === nodes.length;
+}
+
+function isAcyclicDirectedGraph(nodes, edges) {
+  const inDeg = new Map(nodes.map((n) => [n.id, 0]));
+  const adj = new Map(nodes.map((n) => [n.id, []]));
+  for (const e of edges) {
+    adj.get(e.from).push(e.to);
+    inDeg.set(e.to, inDeg.get(e.to) + 1);
+  }
+  const queue = [];
+  for (const [id, deg] of inDeg) {
+    if (deg === 0) queue.push(id);
+  }
+  let visitedCount = 0;
+  while (queue.length > 0) {
+    const u = queue.shift();
+    visitedCount++;
+    for (const v of adj.get(u) ?? []) {
+      const next = inDeg.get(v) - 1;
+      inDeg.set(v, next);
+      if (next === 0) queue.push(v);
+    }
+  }
+  return visitedCount === nodes.length;
+}
+
+/**
+ * Strictly validate an untrusted puzzle graph object (e.g., from `?puzzle=` URL JSON).
+ * Returns `{ ok, graph, error }` with a friendly message on failure.
+ * @param {*} raw
+ * @returns {{ ok: boolean, graph: object|null, error: string|null }}
+ */
+export function validatePuzzleSchema(raw) {
+  if (!isPlainObject(raw)) {
+    return schemaFail('Puzzle JSON must be a plain non-null object.');
+  }
+  if (typeof raw.type !== 'string' || !PUZZLE_TYPES.includes(raw.type)) {
+    return schemaFail(
+      `Puzzle "type" must be one of: ${PUZZLE_TYPES.join(', ')}.`
+    );
+  }
+
+  const nodeRes = validateSchemaNodes(raw.nodes);
+  if (!nodeRes.ok) return schemaFail(nodeRes.error);
+  const { nodes, nodeIds } = nodeRes;
+
+  const edgeRes = validateSchemaEdges(raw.edges, raw.type, nodeIds);
+  if (!edgeRes.ok) return schemaFail(edgeRes.error);
+  const { edges } = edgeRes;
+
+  const graph = {
+    type: raw.type,
+    width: SVG_WIDTH,
+    height: SVG_HEIGHT,
+    nodes,
+    edges,
+  };
+
+  if (typeof raw.title === 'string' && raw.title.trim()) {
+    graph.title = raw.title.trim().slice(0, 64);
+  }
+  if (typeof raw.algorithm === 'string' && raw.algorithm.trim()) {
+    graph.algorithm = raw.algorithm.trim().slice(0, 64);
+  }
+  if (
+    typeof raw.difficulty === 'number' &&
+    Number.isFinite(raw.difficulty) &&
+    raw.difficulty >= 1 &&
+    raw.difficulty <= 5
+  ) {
+    graph.difficulty = Math.round(raw.difficulty);
+  }
+  if (
+    (typeof raw.seed === 'number' && Number.isFinite(raw.seed)) ||
+    (typeof raw.seed === 'string' && raw.seed.length > 0 && raw.seed.length <= 64)
+  ) {
+    graph.seed = raw.seed;
+  }
+
+  if (raw.type === 'shortest-path') {
+    if (typeof raw.start !== 'string' || !nodeIds.has(raw.start)) {
+      return schemaFail('Shortest-path puzzle requires a valid "start" node id.');
+    }
+    if (typeof raw.target !== 'string' || !nodeIds.has(raw.target)) {
+      return schemaFail('Shortest-path puzzle requires a valid "target" node id.');
+    }
+    if (raw.start === raw.target) {
+      return schemaFail('Shortest-path "start" and "target" must be distinct nodes.');
+    }
+    if (!isReachableGraph(nodes, edges, raw.start, raw.target)) {
+      return schemaFail('Shortest-path "target" node is not reachable from "start".');
+    }
+    graph.start = raw.start;
+    graph.target = raw.target;
+  } else if (raw.type === 'max-flow') {
+    if (typeof raw.source !== 'string' || !nodeIds.has(raw.source)) {
+      return schemaFail('Max-flow puzzle requires a valid "source" node id.');
+    }
+    if (typeof raw.sink !== 'string' || !nodeIds.has(raw.sink)) {
+      return schemaFail('Max-flow puzzle requires a valid "sink" node id.');
+    }
+    if (raw.source === raw.sink) {
+      return schemaFail('Max-flow "source" and "sink" must be distinct nodes.');
+    }
+    if (!isReachableGraph(nodes, edges, raw.source, raw.sink)) {
+      return schemaFail('Max-flow "sink" node is not reachable from "source".');
+    }
+    graph.source = raw.source;
+    graph.sink = raw.sink;
+  } else if (raw.type === 'mst') {
+    if (!isConnectedUndirectedGraph(nodes, edges)) {
+      return schemaFail('MST puzzle graph must connect all nodes.');
+    }
+  } else if (raw.type === 'topo-sort') {
+    if (!isAcyclicDirectedGraph(nodes, edges)) {
+      return schemaFail('Task ordering puzzle contains a dependency cycle; graph must be acyclic.');
+    }
+  }
+
+  return { ok: true, graph, error: null };
 }
 
 function getShortestPathHint(graph, playerInput, solved) {

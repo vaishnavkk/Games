@@ -29,6 +29,8 @@ export {
   wouldCreateCycle,
   computeFlowState,
   computeStars,
+  computeTopoStars,
+  validatePuzzleSchema,
   getHint,
   getWorlds,
   getDailyChallenge,

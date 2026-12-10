@@ -1,4 +1,5 @@
 import { mulberry32, randInt, shuffle } from './rng.js';
+import { solvePuzzle } from './solvers.js';
 
 export const PUZZLE_TYPES = Object.freeze([
   'shortest-path',
@@ -462,7 +463,9 @@ function generateTopoSort(rng, n, difficulty) {
     directed: true,
   }));
 
-  return {
+  // Guarantee at least one swappable independent adjacent pair in canonical optOrder
+  // so a 2-star valid topological ordering (1 <= inversions <= Math.ceil(N/4)) is always reachable.
+  const graph = {
     type: 'topo-sort',
     difficulty,
     width: SVG_WIDTH,
@@ -470,6 +473,24 @@ function generateTopoSort(rng, n, difficulty) {
     nodes,
     edges,
   };
+  const solved = solvePuzzle(graph);
+  const optOrder = solved.solution.order;
+  const hasEdge = new Set(edges.map((e) => `${e.from}->${e.to}`));
+  let hasSwappablePair = false;
+  for (let i = 0; i < optOrder.length - 1; i++) {
+    if (!hasEdge.has(`${optOrder[i]}->${optOrder[i + 1]}`)) {
+      hasSwappablePair = true;
+      break;
+    }
+  }
+  if (!hasSwappablePair && optOrder.length >= 2) {
+    const dropFrom = optOrder[0];
+    const dropTo = optOrder[1];
+    const dropIdx = edges.findIndex((e) => e.from === dropFrom && e.to === dropTo);
+    if (dropIdx >= 0) edges.splice(dropIdx, 1);
+  }
+
+  return graph;
 }
 
 function generateMaxFlow(rng, n, difficulty) {

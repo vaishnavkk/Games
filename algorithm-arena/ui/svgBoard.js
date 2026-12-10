@@ -128,11 +128,13 @@ export function createSvgBoard(svgRoot, handlers = {}) {
   }
 
   function buildGraphDom(graph) {
-    svgRoot.innerHTML = '';
+    svgRoot.replaceChildren();
     nodeEls.clear();
     edgeEls.clear();
 
-    svgRoot.setAttribute('viewBox', `0 0 ${graph.width ?? 800} ${graph.height ?? 520}`);
+    const viewWidth = Number.isFinite(graph.width) && graph.width > 0 ? graph.width : 800;
+    const viewHeight = Number.isFinite(graph.height) && graph.height > 0 ? graph.height : 520;
+    svgRoot.setAttribute('viewBox', `0 0 ${viewWidth} ${viewHeight}`);
     svgRoot.appendChild(buildDefs());
 
     const edgesLayer = svgEl('g', { class: 'aa-edges-layer' });
