@@ -1,6 +1,6 @@
 # Games — Browser Arcade
 
-**Nine handcrafted, zero-install browser games built with pure HTML5 Canvas2D, SVG, WebGL, ES Modules, and procedural Web Audio.**
+**Ten handcrafted, zero-install browser games built with pure HTML5 Canvas2D, SVG, WebGL, ES Modules, and procedural Web Audio.**
 
 Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, **installable offline-capable Progressive Web App (PWA)**, mobile-friendly, and zero ads or tracking. When supported by your browser, use the subtle **`INSTALL`** button in the header to add the arcade to your device for offline play.
 
@@ -17,6 +17,7 @@ Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnav
 | PRISM | Optical Laser Puzzle | ES Modules / Canvas2D | v0.1 | [Play](https://vaishnavkk.github.io/Games/prism/) | [prism/](prism/) |
 | CRUCIBLE | Falling-Sand Puzzle Lab | ES Modules / Uint8Array | v0.1 | [Play](https://vaishnavkk.github.io/Games/crucible/) | [crucible/](crucible/) |
 | Algorithm Arena | Graph Strategy & Algorithms | ES Modules / SVG | v0.1 | [Play](https://vaishnavkk.github.io/Games/algorithm-arena/) | [algorithm-arena/](algorithm-arena/) |
+| CANTILEVER | Structural Physics Blueprint | ES Modules / XPBD Verlet | v0.1 | [Play](https://vaishnavkk.github.io/Games/cantilever/) | [cantilever/](cantilever/) |
 
 ## Highlights
 
@@ -53,6 +54,7 @@ Games/
 ├── prism/
 ├── crucible/
 ├── algorithm-arena/
+├── cantilever/
 ├── docs/
 ├── icons/
 ├── index.html

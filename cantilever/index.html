@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CANTILEVER — Structural Physics Blueprint</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="title-block">
+      <div class="brand-cell">
+        <span class="doc-code">DWG-04</span>
+        <h1>CANTILEVER</h1>
+      </div>
+
+      <div class="level-cell">
+        <button id="btn-prev" class="icon-btn" title="Previous Blueprint">&lt;</button>
+        <div class="level-meta">
+          <span id="level-name">01 // SIMPLE SPAN</span>
+          <span id="level-brief">Connect abutments &amp; triangulate</span>
+        </div>
+        <button id="btn-next" class="icon-btn" title="Next Blueprint">&gt;</button>
+      </div>
+
+      <div class="telemetry-cell">
+        <div class="metric">
+          <span class="label">BUDGET</span>
+          <span id="val-budget" class="value">$0 / $1400</span>
+        </div>
+        <div class="metric">
+          <span class="label">PEAK STRESS</span>
+          <span id="val-stress" class="value">0%</span>
+        </div>
+        <div class="metric">
+          <span class="label">LOAD</span>
+          <span id="val-load" class="value">5.0 T</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="blueprint"></canvas>
+
+      <div id="status-stamp" class="stamp hidden">
+        <span id="stamp-title">PASS</span>
+        <span id="stamp-sub">MAX STRESS 64% // UNDER BUDGET</span>
+        <div class="stamp-actions">
+          <button id="btn-stamp-retry" class="btn-outline">REVISE</button>
+          <button id="btn-stamp-next" class="btn-solid">NEXT PLATE</button>
+        </div>
+      </div>
+
+      <div id="sandbox-panel" class="sandbox-panel hidden">
+        <label>LOAD <span id="sb-load-val">8.0 T</span>
+          <input id="sb-load" type="range" min="3" max="16" step="0.5" value="8" />
+        </label>
+        <label>WIND <span id="sb-wind-val">0</span>
+          <input id="sb-wind" type="range" min="0" max="140" step="10" value="0" />
+        </label>
+      </div>
+    </main>
+
+    <footer class="drafting-bar">
+      <div class="tool-group" role="group" aria-label="Materials">
+        <button class="tool-btn active" data-tool="deck">
+          <span class="swatch swatch-deck"></span>
+          <span>1 DECK</span>
+          <small>$110/m</small>
+        </button>
+        <button class="tool-btn" data-tool="strut">
+          <span class="swatch swatch-strut"></span>
+          <span>2 STRUT</span>
+          <small>$75/m</small>
+        </button>
+        <button class="tool-btn" data-tool="cable">
+          <span class="swatch swatch-cable"></span>
+          <span>3 CABLE</span>
+          <small>$45/m</small>
+        </button>
+        <button class="tool-btn" data-tool="erase">
+          <span class="swatch swatch-erase"></span>
+          <span>4 ERASE</span>
+          <small>R-CLK</small>
+        </button>
+      </div>
+
+      <div class="action-group">
+        <button id="btn-undo" class="act-btn" title="Undo (Ctrl+Z)">UNDO</button>
+        <button id="btn-clear" class="act-btn" title="Clear Blueprint">CLEAR</button>
+        <button id="btn-mute" class="act-btn" title="Toggle Audio">AUDIO ON</button>
+        <button id="btn-sim" class="sim-btn">RUN TEST [SPACE]</button>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
