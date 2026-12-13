@@ -1,0 +1,364 @@
+:root {
+  --cyano: #12263A;
+  --cyano-deep: #0D1C2B;
+  --chalk: #EFECE6;
+  --chalk-muted: #8FA9BF;
+  --rule: #2A4763;
+  --ochre: #E09F3E;
+  --peril: #D95D39;
+  --verify: #68B684;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--cyano);
+  color: var(--chalk);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+#app {
+  display: grid;
+  grid-template-rows: 54px 1fr 56px;
+  width: 100%;
+  height: 100%;
+}
+
+/* Header Plate */
+.plate-header {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  border-bottom: 1.5px solid var(--chalk);
+  background: var(--cyano-deep);
+  z-index: 10;
+}
+
+.brand-cell, .mission-cell, .telemetry-cell {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  gap: 12px;
+}
+
+.brand-cell {
+  border-right: 1px solid var(--rule);
+}
+
+.plate-code {
+  font-size: 10px;
+  padding: 2px 5px;
+  border: 1px solid var(--chalk);
+  font-weight: 700;
+}
+
+.brand-cell h1 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.mission-cell {
+  flex: 1;
+  justify-content: center;
+  border-right: 1px solid var(--rule);
+}
+
+.mission-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 220px;
+  text-align: center;
+}
+
+#mission-name {
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+#mission-brief {
+  font-size: 10px;
+  color: var(--chalk-muted);
+  margin-top: 2px;
+}
+
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--chalk);
+  background: transparent;
+  color: var(--chalk);
+  font-family: var(--mono);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: var(--chalk);
+  color: var(--cyano-deep);
+}
+
+.telemetry-cell {
+  gap: 18px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.metric .label {
+  font-size: 9px;
+  color: var(--chalk-muted);
+  letter-spacing: 0.08em;
+}
+
+.metric .value {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.metric .value.warn { color: var(--peril); }
+.metric .value.ok { color: var(--verify); }
+
+/* Stage */
+.stage-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+canvas#chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Verification Stamp */
+.stamp {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--cyano-deep);
+  border: 2px solid var(--chalk);
+  padding: 14px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 20;
+}
+
+.stamp.pass { border-color: var(--verify); }
+.stamp.fail { border-color: var(--peril); }
+.stamp.hidden, .sandbox-panel.hidden { display: none; }
+
+#stamp-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.stamp.pass #stamp-title { color: var(--verify); }
+.stamp.fail #stamp-title { color: var(--peril); }
+
+#stamp-sub {
+  font-size: 11px;
+  color: var(--chalk-muted);
+}
+
+.stamp-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-outline, .btn-solid {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 14px;
+  cursor: pointer;
+  letter-spacing: 0.08em;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--chalk);
+  color: var(--chalk);
+}
+
+.btn-solid {
+  background: var(--chalk);
+  border: 1px solid var(--chalk);
+  color: var(--cyano-deep);
+}
+
+/* Sandbox Panel */
+.sandbox-panel {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  background: var(--cyano-deep);
+  border: 1px solid var(--chalk);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 10px;
+  z-index: 15;
+}
+
+.sb-modes {
+  display: flex;
+  gap: 4px;
+}
+
+.sb-btn {
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--chalk);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sb-btn.active {
+  background: var(--ochre);
+  border-color: var(--ochre);
+  color: var(--cyano-deep);
+}
+
+.sb-btn.full {
+  width: 100%;
+  border-color: var(--chalk-muted);
+}
+
+.sandbox-panel label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-weight: 700;
+}
+
+.sandbox-panel label.sb-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.sandbox-panel input[type="range"] {
+  accent-color: var(--ochre);
+  width: 100%;
+}
+
+/* Footer Control Bar */
+.control-bar {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  border-top: 1.5px solid var(--chalk);
+  background: var(--cyano-deep);
+  padding: 0 12px;
+  gap: 10px;
+}
+
+.rcs-group, .action-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.group-tag {
+  font-size: 9px;
+  color: var(--chalk-muted);
+  letter-spacing: 0.1em;
+  margin-right: 4px;
+}
+
+.rcs-btn {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  background: var(--cyano);
+  color: var(--chalk);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rcs-btn.firing {
+  background: var(--ochre);
+  border-color: var(--ochre);
+  color: var(--cyano-deep);
+}
+
+.rcs-btn[data-burn="retrograde"].firing {
+  background: var(--peril);
+  border-color: var(--peril);
+  color: var(--chalk);
+}
+
+.act-btn {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--chalk);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.act-btn.active {
+  border-color: var(--chalk);
+}
+
+.launch-btn {
+  height: 36px;
+  padding: 0 16px;
+  border: 1.5px solid var(--ochre);
+  background: var(--ochre);
+  color: var(--cyano-deep);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.launch-btn.flying {
+  background: transparent;
+  color: var(--chalk);
+  border-color: var(--chalk);
+}
+
+@media (max-width: 900px) {
+  .brand-cell h1, .group-tag, #mission-brief { display: none; }
+  .rcs-btn, .act-btn, .launch-btn { padding: 0 7px; font-size: 10px; }
+  .telemetry-cell { gap: 10px; }
+}

@@ -1,6 +1,6 @@
 # Games — Browser Arcade
 
-**Ten handcrafted, zero-install browser games built with pure HTML5 Canvas2D, SVG, WebGL, ES Modules, and procedural Web Audio.**
+**Eleven handcrafted, zero-install browser games built with pure HTML5 Canvas2D, SVG, WebGL, ES Modules, and procedural Web Audio.**
 
 Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnavkk.github.io/Games/)** — instant loading, **installable offline-capable Progressive Web App (PWA)**, mobile-friendly, and zero ads or tracking. When supported by your browser, use the subtle **`INSTALL`** button in the header to add the arcade to your device for offline play.
 
@@ -18,6 +18,7 @@ Play directly in your browser at **[vaishnavkk.github.io/Games](https://vaishnav
 | CRUCIBLE | Falling-Sand Puzzle Lab | ES Modules / Uint8Array | v0.1 | [Play](https://vaishnavkk.github.io/Games/crucible/) | [crucible/](crucible/) |
 | Algorithm Arena | Graph Strategy & Algorithms | ES Modules / SVG | v0.1 | [Play](https://vaishnavkk.github.io/Games/algorithm-arena/) | [algorithm-arena/](algorithm-arena/) |
 | CANTILEVER | Structural Physics Blueprint | ES Modules / XPBD Verlet | v0.1 | [Play](https://vaishnavkk.github.io/Games/cantilever/) | [cantilever/](cantilever/) |
+| APOGEE | Orbital Mechanics Plotter | ES Modules / RK4 + Marching Squares | v0.1 | [Play](https://vaishnavkk.github.io/Games/apogee/) | [apogee/](apogee/) |
 
 ## Highlights
 
@@ -55,6 +56,7 @@ Games/
 ├── crucible/
 ├── algorithm-arena/
 ├── cantilever/
+├── apogee/
 ├── docs/
 ├── icons/
 ├── index.html
