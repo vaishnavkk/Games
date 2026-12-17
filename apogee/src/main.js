@@ -66,6 +66,8 @@ world.onFinish = (result, reason) => {
 };
 
 function loadLevel(idx) {
+  clearAllBurns();
+  aiming = false;
   levelIdx = (idx + LEVELS.length) % LEVELS.length;
   const lvl = LEVELS[levelIdx];
   world.loadLevel(lvl, false);
@@ -91,6 +93,7 @@ function triggerLaunchOrReset() {
     world.launch();
     audio.playLaunch();
   } else {
+    clearAllBurns();
     els.stamp.className = 'stamp hidden';
     world.resetFlight();
   }
@@ -194,6 +197,10 @@ canvas.addEventListener('pointerup', () => {
   aiming = false;
 });
 
+canvas.addEventListener('pointercancel', () => {
+  aiming = false;
+});
+
 // RCS Thruster Buttons (Mouse & Touch Hold)
 els.rcsBtns.forEach(btn => {
   const dir = btn.dataset.burn;
@@ -211,6 +218,7 @@ els.btnLaunch.addEventListener('click', triggerLaunchOrReset);
 els.btnPrev.addEventListener('click', () => loadLevel(levelIdx - 1));
 els.btnNext.addEventListener('click', () => loadLevel(levelIdx + 1));
 els.btnRetryStamp.addEventListener('click', () => {
+  clearAllBurns();
   els.stamp.className = 'stamp hidden';
   world.resetFlight();
   updateHUD();
@@ -273,6 +281,7 @@ window.addEventListener('keydown', e => {
     e.preventDefault();
     triggerLaunchOrReset();
   } else if (e.code === 'KeyR' && !world.level.sandbox) {
+    clearAllBurns();
     els.stamp.className = 'stamp hidden';
     world.resetFlight();
     updateHUD();
@@ -290,6 +299,9 @@ window.addEventListener('keyup', e => {
 
 window.addEventListener('blur', clearAllBurns);
 window.addEventListener('resize', () => renderer.resize());
+if (window.ResizeObserver) {
+  new ResizeObserver(() => renderer.resize()).observe(canvas.parentElement);
+}
 
 // Main Loop
 let lastTime = performance.now();

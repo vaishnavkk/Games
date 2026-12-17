@@ -69,6 +69,7 @@ function currentLevel() {
 }
 
 function loadLevel(idx) {
+  if (world.running) world.stop();
   if (world.members.length > 0) {
     levelCache.set(currentLevel().id, world.snapshot());
   }
@@ -132,7 +133,31 @@ function clampToMaxLen(start, target) {
   const d = Math.hypot(dx, dy);
   if (d <= MAX_MEMBER_LEN) return target;
   const ratio = MAX_MEMBER_LEN / d;
-  return snapPoint({ x: start.x + dx * ratio, y: start.y + dy * ratio });
+  const cx = start.x + dx * ratio;
+  const cy = start.y + dy * ratio;
+  const base = snapPoint({ x: cx, y: cy });
+  if (Math.hypot(base.x - start.x, base.y - start.y) <= MAX_MEMBER_LEN) return base;
+
+  // Search neighboring grid cells so snapped endpoint never overshoots MAX_MEMBER_LEN
+  const gx = Math.round(cx / PX_PER_M) * PX_PER_M;
+  const gy = Math.round(cy / PX_PER_M) * PX_PER_M;
+  let best = base;
+  let bestDist = Infinity;
+  for (let ox = -PX_PER_M; ox <= PX_PER_M; ox += PX_PER_M) {
+    for (let oy = -PX_PER_M; oy <= PX_PER_M; oy += PX_PER_M) {
+      const px = Math.max(40, Math.min(960, gx + ox));
+      const py = Math.max(40, Math.min(560, gy + oy));
+      const len = Math.hypot(px - start.x, py - start.y);
+      if (len >= 20 && len <= MAX_MEMBER_LEN) {
+        const err = Math.hypot(px - cx, py - cy);
+        if (err < bestDist) {
+          bestDist = err;
+          best = { x: px, y: py };
+        }
+      }
+    }
+  }
+  return bestDist < Infinity ? best : snapPoint({ x: start.x + dx * (ratio * 0.85), y: start.y + dy * (ratio * 0.85) });
 }
 
 function findMemberAt(pt, threshold = 11) {
@@ -234,6 +259,11 @@ canvas.addEventListener('pointerup', () => {
   ui.dragEnd = null;
 });
 
+canvas.addEventListener('pointercancel', () => {
+  ui.dragStart = null;
+  ui.dragEnd = null;
+});
+
 // UI Controls & Keyboard Shortcuts
 els.toolBtns.forEach(btn => btn.addEventListener('click', () => setTool(btn.dataset.tool)));
 els.btnSim.addEventListener('click', toggleSim);
@@ -291,6 +321,9 @@ window.addEventListener('keydown', e => {
 });
 
 window.addEventListener('resize', () => renderer.resize());
+if (window.ResizeObserver) {
+  new ResizeObserver(() => renderer.resize()).observe(canvas.parentElement);
+}
 
 // Main Loop
 let lastTime = performance.now();

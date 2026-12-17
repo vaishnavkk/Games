@@ -32,9 +32,11 @@ html, body {
 
 #app {
   display: grid;
-  grid-template-rows: 54px 1fr 56px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   width: 100%;
   height: 100%;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 /* Header Title Block */
@@ -42,6 +44,7 @@ html, body {
   display: flex;
   align-items: stretch;
   justify-content: space-between;
+  min-height: 54px;
   border-bottom: 1.5px solid var(--ink);
   background: var(--paper);
   z-index: 10;
@@ -63,6 +66,7 @@ html, body {
   padding: 2px 5px;
   border: 1px solid var(--ink);
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .brand-cell h1 {
@@ -141,6 +145,8 @@ html, body {
   position: relative;
   width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -250,11 +256,12 @@ canvas#blueprint {
 /* Footer Drafting Bar */
 .drafting-bar {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: space-between;
+  min-height: 56px;
   border-top: 1.5px solid var(--ink);
   background: var(--paper-dark);
-  padding: 0 12px;
+  padding: 6px 12px;
   gap: 10px;
 }
 
@@ -341,6 +348,71 @@ canvas#blueprint {
 
 @media (max-width: 820px) {
   .brand-cell h1, .tool-btn small, #level-brief { display: none; }
-  .telemetry-cell { gap: 10px; }
-  .tool-btn, .act-btn, .sim-btn { padding: 0 8px; font-size: 10px; }
+  .title-block {
+    flex-wrap: wrap;
+    min-height: 0;
+  }
+  .brand-cell {
+    padding: 6px 8px;
+    gap: 6px;
+    border-right: none;
+  }
+  .level-cell {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 6px 8px;
+    gap: 6px;
+    border-right: none;
+  }
+  .level-meta {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  #level-name {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .telemetry-cell {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    padding: 4px 10px 6px;
+    gap: 10px;
+    border-top: 1px solid var(--rule);
+  }
+  .metric {
+    align-items: flex-start;
+  }
+  .drafting-bar {
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .tool-group, .action-group {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .tool-btn, .act-btn, .sim-btn {
+    height: 32px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+  .tool-btn {
+    flex: 1;
+    justify-content: center;
+    gap: 4px;
+  }
+  .sim-btn {
+    flex: 1;
+    padding: 0 8px;
+  }
+  .stamp {
+    width: calc(100% - 24px);
+    max-width: 340px;
+    padding: 12px 14px;
+  }
 }

@@ -68,6 +68,7 @@ export class PhysicsWorld {
     if (savedNodes && savedMembers) {
       this.nodes = savedNodes.map(n => ({ ...n }));
       this.members = savedMembers.map(m => ({ ...m }));
+      this.resetPositions();
     } else {
       this.nodes = level.anchors.map((a, idx) => ({
         id: idx + 1,

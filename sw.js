@@ -1,4 +1,4 @@
-const CACHE_NAME = 'games-hub-v4';
+const CACHE_NAME = 'games-hub-v5';
 const ARENA_PREFIX = new URL('./algorithm-arena/', self.location).pathname;
 const ARENA_ROOT = ARENA_PREFIX.slice(0, -1);
 
@@ -52,6 +52,23 @@ const PRECACHE_URLS = [
   './pulse-dodge/style.css',
   './pulse-dodge/game.js',
   './pulse-dodge/audio.js',
+  './cantilever/',
+  './cantilever/index.html',
+  './cantilever/style.css',
+  './cantilever/src/main.js',
+  './cantilever/src/levels.js',
+  './cantilever/src/physics.js',
+  './cantilever/src/renderer.js',
+  './cantilever/src/audio.js',
+  './apogee/',
+  './apogee/index.html',
+  './apogee/style.css',
+  './apogee/src/main.js',
+  './apogee/src/levels.js',
+  './apogee/src/physics.js',
+  './apogee/src/contours.js',
+  './apogee/src/renderer.js',
+  './apogee/src/audio.js',
   './matrix-fall/',
   './matrix-fall/index.html'
 ];
